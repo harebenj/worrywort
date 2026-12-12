@@ -24,6 +24,7 @@ import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
 import SaveRoundedIcon from "@mui/icons-material/SaveRounded";
 import ScheduleRoundedIcon from "@mui/icons-material/ScheduleRounded";
 import SendRoundedIcon from "@mui/icons-material/SendRounded";
+import AdminUsersCard from "@/components/AdminUsersCard";
 import { useWorryApp } from "@/components/WorryProvider";
 import { fetchPushConfig, sendTestPush, updatePassword } from "@/lib/api";
 import {
@@ -662,6 +663,15 @@ export default function SettingsView() {
           </Stack>
         </CardContent>
       </Card>
+
+      {user?.admin && (
+        <AdminUsersCard
+          onNotify={(message) => {
+            setToastMessage(message);
+            setSavedToast(true);
+          }}
+        />
+      )}
 
       <Snackbar
         open={savedToast}

@@ -1,4 +1,10 @@
-import type { User, Worry, WorrySettings, WorryStatus } from "./types";
+import type {
+  AdminUser,
+  User,
+  Worry,
+  WorrySettings,
+  WorryStatus,
+} from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_ORIGIN
   ? `${process.env.NEXT_PUBLIC_API_ORIGIN.replace(/\/$/, "")}/api`
@@ -213,5 +219,29 @@ export async function deletePushSubscription(endpoint?: string): Promise<void> {
 export async function sendTestPush(): Promise<{ sent: number }> {
   return requestJson<{ sent: number }>("/push_subscriptions/test", {
     method: "POST",
+  });
+}
+
+export async function fetchAdminUsers(): Promise<AdminUser[]> {
+  const data = await requestJson<{ users: AdminUser[] }>("/admin/users");
+  return data.users;
+}
+
+export async function createAdminUser(payload: {
+  name: string;
+  email: string;
+  password: string;
+  admin?: boolean;
+}): Promise<AdminUser> {
+  const data = await requestJson<{ user: AdminUser }>("/admin/users", {
+    method: "POST",
+    body: JSON.stringify({ user: payload }),
+  });
+  return data.user;
+}
+
+export async function deleteAdminUser(id: number): Promise<void> {
+  await requestJson<void>(`/admin/users/${id}`, {
+    method: "DELETE",
   });
 }

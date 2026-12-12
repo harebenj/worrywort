@@ -5,6 +5,10 @@ export interface User {
   admin: boolean;
 }
 
+export interface AdminUser extends User {
+  created_at: string;
+}
+
 export type WorryStatus = "pending" | "completed";
 export type WorryCategory = "actionable" | "non_actionable" | null;
 

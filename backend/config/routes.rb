@@ -12,6 +12,9 @@ Rails.application.routes.draw do
         post :test
       end
     end
+    namespace :admin do
+      resources :users, only: [ :index, :create, :destroy ]
+    end
   end
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
