@@ -41,6 +41,7 @@ import { formatCountdownMMSS, formatTime12h } from "@/lib/time";
 import {
   getTimerServerSnapshot,
   getTimerSnapshot,
+  startNewWorryPeriodTimer,
   subscribeTimerStore,
   writeTimerState,
   type TimerStatus,
@@ -62,6 +63,15 @@ export default function WorryPeriodView() {
   } = useWorryApp();
 
   const configuredSeconds = settings.worry_duration_minutes * 60;
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("autostart") === "1") {
+      startNewWorryPeriodTimer(settings.worry_duration_minutes);
+      window.history.replaceState({}, "", "/worry-period");
+    }
+  }, [settings.worry_duration_minutes]);
 
   const storedTimer = React.useSyncExternalStore(
     subscribeTimerStore,

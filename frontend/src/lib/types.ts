@@ -22,5 +22,7 @@ export interface WorrySettings {
   id: number;
   worry_time: string; // 24-hour "HH:MM"
   worry_duration_minutes: number;
+  timezone: string;
+  push_enabled: boolean;
   updated_at: string;
 }

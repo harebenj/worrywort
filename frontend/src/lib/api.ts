@@ -169,10 +169,49 @@ export async function fetchSettings(): Promise<WorrySettings> {
 export async function updateSettings(updates: {
   worry_time: string;
   worry_duration_minutes: number;
+  timezone?: string;
+  push_enabled?: boolean;
 }): Promise<WorrySettings> {
   const data = await requestJson<{ settings: WorrySettings }>("/settings", {
     method: "PATCH",
     body: JSON.stringify({ settings: updates }),
   });
   return data.settings;
+}
+
+export async function fetchPushConfig(): Promise<{
+  vapid_public_key: string | null;
+  subscription_count: number;
+}> {
+  return requestJson<{
+    vapid_public_key: string | null;
+    subscription_count: number;
+  }>("/push_subscriptions");
+}
+
+export async function savePushSubscription(subscription: {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}): Promise<{ subscribed: boolean; subscription_count: number }> {
+  return requestJson<{ subscribed: boolean; subscription_count: number }>(
+    "/push_subscriptions",
+    {
+      method: "POST",
+      body: JSON.stringify({ subscription }),
+    }
+  );
+}
+
+export async function deletePushSubscription(endpoint?: string): Promise<void> {
+  const query = endpoint ? `?endpoint=${encodeURIComponent(endpoint)}` : "";
+  await requestJson<void>(`/push_subscriptions${query}`, {
+    method: "DELETE",
+  });
+}
+
+export async function sendTestPush(): Promise<{ sent: number }> {
+  return requestJson<{ sent: number }>("/push_subscriptions/test", {
+    method: "POST",
+  });
 }

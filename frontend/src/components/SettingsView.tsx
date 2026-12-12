@@ -9,20 +9,47 @@ import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import Divider from "@mui/material/Divider";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import MenuItem from "@mui/material/MenuItem";
 import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
+import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
+import NotificationsActiveRoundedIcon from "@mui/icons-material/NotificationsActiveRounded";
+import NotificationsOffRoundedIcon from "@mui/icons-material/NotificationsOffRounded";
 import NotificationsRoundedIcon from "@mui/icons-material/NotificationsRounded";
 import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
 import SaveRoundedIcon from "@mui/icons-material/SaveRounded";
 import ScheduleRoundedIcon from "@mui/icons-material/ScheduleRounded";
+import SendRoundedIcon from "@mui/icons-material/SendRounded";
 import { useWorryApp } from "@/components/WorryProvider";
-import { updatePassword } from "@/lib/api";
+import { fetchPushConfig, sendTestPush, updatePassword } from "@/lib/api";
+import {
+  getBrowserTimeZone,
+  getExistingPushSubscription,
+  isPushSupported,
+  subscribeDeviceToPush,
+  unsubscribeDeviceFromPush,
+} from "@/lib/push";
 import { formatTime12h } from "@/lib/time";
 
 const DURATION_PRESETS = [15, 20, 30, 45, 60];
+
+const COMMON_TIMEZONES = [
+  "America/New_York",
+  "America/Chicago",
+  "America/Denver",
+  "America/Los_Angeles",
+  "America/Phoenix",
+  "America/Anchorage",
+  "Pacific/Honolulu",
+  "Europe/London",
+  "Europe/Paris",
+  "UTC",
+];
+
 const notificationListeners = new Set<() => void>();
 
 function subscribeNotifications(listener: () => void) {
@@ -48,10 +75,20 @@ export default function SettingsView() {
 
   const [draftTime, setDraftTime] = React.useState<string | null>(null);
   const [draftDuration, setDraftDuration] = React.useState<number | null>(null);
+  const [draftTimezone, setDraftTimezone] = React.useState<string | null>(null);
+  const [draftPushEnabled, setDraftPushEnabled] = React.useState<boolean | null>(
+    null
+  );
   const [saving, setSaving] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [savedToast, setSavedToast] = React.useState(false);
   const [toastMessage, setToastMessage] = React.useState("");
+
+  const [deviceSubscribed, setDeviceSubscribed] = React.useState(false);
+  const [serverSubCount, setServerSubCount] = React.useState(0);
+  const [pushSupported, setPushSupported] = React.useState(false);
+  const [pushBusy, setPushBusy] = React.useState(false);
+  const [pushError, setPushError] = React.useState<string | null>(null);
 
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
@@ -61,12 +98,60 @@ export default function SettingsView() {
 
   const worryTime = draftTime ?? settings.worry_time;
   const durationMinutes = draftDuration ?? settings.worry_duration_minutes;
+  const timezone = draftTimezone ?? settings.timezone;
+  const pushEnabled = draftPushEnabled ?? settings.push_enabled;
+
+  const browserTimezone = React.useMemo(() => getBrowserTimeZone(), []);
+  const timezoneOptions = React.useMemo(() => {
+    const set = new Set(COMMON_TIMEZONES);
+    if (timezone) set.add(timezone);
+    if (browserTimezone) set.add(browserTimezone);
+    return Array.from(set);
+  }, [timezone, browserTimezone]);
 
   const notificationPermission = React.useSyncExternalStore(
     subscribeNotifications,
     getNotificationPermissionSnapshot,
     getNotificationServerSnapshot
   );
+
+  const refreshPushState = React.useCallback(async () => {
+    const supported = isPushSupported();
+    try {
+      const [sub, config] = await Promise.all([
+        supported ? getExistingPushSubscription() : Promise.resolve(null),
+        fetchPushConfig(),
+      ]);
+      setPushSupported(supported);
+      setDeviceSubscribed(Boolean(sub));
+      setServerSubCount(config.subscription_count);
+    } catch {
+      setPushSupported(supported);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    let active = true;
+    const supported = isPushSupported();
+    Promise.all([
+      supported ? getExistingPushSubscription() : Promise.resolve(null),
+      fetchPushConfig(),
+    ])
+      .then(([sub, config]) => {
+        if (!active) return;
+        setPushSupported(supported);
+        setDeviceSubscribed(Boolean(sub));
+        setServerSubCount(config.subscription_count);
+      })
+      .catch(() => {
+        if (!active) return;
+        setPushSupported(supported);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -89,11 +174,18 @@ export default function SettingsView() {
     const roundedDuration = Math.round(durationMinutes);
     setSaving(true);
     try {
-      await saveSettings(worryTime, roundedDuration);
+      await saveSettings({
+        worry_time: worryTime,
+        worry_duration_minutes: roundedDuration,
+        timezone,
+        push_enabled: pushEnabled,
+      });
       setDraftTime(null);
       setDraftDuration(null);
+      setDraftTimezone(null);
+      setDraftPushEnabled(null);
       setToastMessage(
-        `Saved: ${formatTime12h(worryTime)} for ${roundedDuration} minutes`
+        `Saved: ${formatTime12h(worryTime)} (${roundedDuration}m · ${timezone})`
       );
       setSavedToast(true);
     } catch (err) {
@@ -102,6 +194,103 @@ export default function SettingsView() {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTogglePushEnabled = async (checked: boolean) => {
+    setDraftPushEnabled(checked);
+    try {
+      await saveSettings({
+        worry_time: worryTime,
+        worry_duration_minutes: durationMinutes,
+        timezone,
+        push_enabled: checked,
+      });
+      setDraftPushEnabled(null);
+      setToastMessage(
+        checked
+          ? "Daily push reminders enabled"
+          : "Daily push reminders paused"
+      );
+      setSavedToast(true);
+    } catch (err) {
+      setDraftPushEnabled(null);
+      setPushError(
+        err instanceof Error ? err.message : "Could not update reminder setting."
+      );
+    }
+  };
+
+  const handleEnableDevicePush = async () => {
+    setPushError(null);
+    setPushBusy(true);
+    try {
+      const result = await subscribeDeviceToPush();
+      setDeviceSubscribed(result.subscribed);
+      setServerSubCount(result.subscriptionCount);
+      for (const listener of notificationListeners) {
+        listener();
+      }
+      // Also align server timezone to this device's timezone if not customized yet
+      if (browserTimezone && browserTimezone !== settings.timezone) {
+        await saveSettings({
+          worry_time: settings.worry_time,
+          worry_duration_minutes: settings.worry_duration_minutes,
+          timezone: browserTimezone,
+          push_enabled: true,
+        });
+      }
+      setToastMessage("Push notifications enabled on this device");
+      setSavedToast(true);
+    } catch (err) {
+      for (const listener of notificationListeners) {
+        listener();
+      }
+      setPushError(
+        err instanceof Error
+          ? err.message
+          : "Could not enable push notifications."
+      );
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleDisableDevicePush = async () => {
+    setPushError(null);
+    setPushBusy(true);
+    try {
+      await unsubscribeDeviceFromPush();
+      setDeviceSubscribed(false);
+      await refreshPushState();
+      setToastMessage("Push notifications removed from this device");
+      setSavedToast(true);
+    } catch (err) {
+      setPushError(
+        err instanceof Error
+          ? err.message
+          : "Could not disable push notifications."
+      );
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleSendTest = async () => {
+    setPushError(null);
+    setPushBusy(true);
+    try {
+      const result = await sendTestPush();
+      setToastMessage(
+        `Sent test notification to ${result.sent} ${result.sent === 1 ? "device" : "devices"}`
+      );
+      setSavedToast(true);
+    } catch (err) {
+      setPushError(
+        err instanceof Error ? err.message : "Could not send test notification."
+      );
+    } finally {
+      setPushBusy(false);
     }
   };
 
@@ -141,14 +330,6 @@ export default function SettingsView() {
     }
   };
 
-  const requestNotificationPermission = async () => {
-    if (typeof window === "undefined" || !("Notification" in window)) return;
-    await Notification.requestPermission();
-    for (const listener of notificationListeners) {
-      listener();
-    }
-  };
-
   return (
     <Stack spacing={2.5} sx={{ maxWidth: 640, mx: "auto", width: "100%" }}>
       <Card>
@@ -179,6 +360,21 @@ export default function SettingsView() {
                 helperText={`Currently set to ${formatTime12h(worryTime)}`}
                 fullWidth
               />
+
+              <TextField
+                select
+                label="Timezone"
+                value={timezone}
+                onChange={(e) => setDraftTimezone(e.target.value)}
+                helperText={`Used to send your daily reminder at ${formatTime12h(worryTime)} local time`}
+                fullWidth
+              >
+                {timezoneOptions.map((tz) => (
+                  <MenuItem key={tz} value={tz}>
+                    {tz}
+                  </MenuItem>
+                ))}
+              </TextField>
 
               <Box>
                 <Typography
@@ -249,53 +445,125 @@ export default function SettingsView() {
       <Card>
         <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
           <Stack spacing={2}>
-            <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
-              <NotificationsRoundedIcon color="primary" />
-              <Typography variant="h6">Worry Time Prompts</Typography>
+            <Stack
+              direction="row"
+              sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}
+            >
+              <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
+                <NotificationsRoundedIcon color="primary" />
+                <Typography variant="h6">Push Notifications</Typography>
+              </Stack>
+
+              <Chip
+                size="small"
+                color={deviceSubscribed ? "success" : "default"}
+                icon={
+                  deviceSubscribed ? (
+                    <NotificationsActiveRoundedIcon />
+                  ) : (
+                    <NotificationsOffRoundedIcon />
+                  )
+                }
+                label={
+                  deviceSubscribed ? "Active on device" : "Not enabled here"
+                }
+              />
             </Stack>
 
             <Typography variant="body2" color="text.secondary">
-              While Worrywort is open in your browser or installed PWA, it will
-              prompt you when {formatTime12h(worryTime)} arrives.
+              Receive a push notification on your Android phone (or desktop) at{" "}
+              <strong>{formatTime12h(worryTime)}</strong> ({timezone})—even when
+              Worrywort is closed.
             </Typography>
+
+            {pushError && (
+              <Alert severity="error" sx={{ borderRadius: "12px" }}>
+                {pushError}
+              </Alert>
+            )}
+
+            {notificationPermission === "denied" && (
+              <Alert severity="warning" sx={{ borderRadius: "12px" }}>
+                Notifications are currently blocked for this site in your
+                browser/Android site settings. Allow notifications there, then
+                tap Enable below.
+              </Alert>
+            )}
+
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={pushEnabled}
+                  color="primary"
+                  onChange={(e) => void handleTogglePushEnabled(e.target.checked)}
+                />
+              }
+              label={`Send daily reminder at ${formatTime12h(worryTime)}`}
+            />
 
             <Divider />
 
             <Stack
               direction={{ xs: "column", sm: "row" }}
-              sx={{
-                alignItems: { xs: "flex-start", sm: "center" },
-                justifyContent: "space-between",
-                gap: 1.5,
-              }}
+              spacing={1.5}
+              useFlexGap
+              sx={{ flexWrap: "wrap", alignItems: { xs: "stretch", sm: "center" } }}
             >
-              <Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  Browser Notification Permission
-                </Typography>
+              {pushSupported ? (
+                deviceSubscribed ? (
+                  <>
+                    <Button
+                      variant="contained"
+                      color="primary"
+                      disabled={pushBusy}
+                      startIcon={
+                        pushBusy ? (
+                          <CircularProgress size={16} color="inherit" />
+                        ) : (
+                          <SendRoundedIcon />
+                        )
+                      }
+                      onClick={() => void handleSendTest()}
+                    >
+                      Send Test Notification
+                    </Button>
+                    <Button
+                      variant="outlined"
+                      color="inherit"
+                      disabled={pushBusy}
+                      onClick={() => void handleDisableDevicePush()}
+                    >
+                      Turn Off on This Device
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    variant="contained"
+                    color="primary"
+                    disabled={pushBusy}
+                    startIcon={
+                      pushBusy ? (
+                        <CircularProgress size={16} color="inherit" />
+                      ) : (
+                        <NotificationsActiveRoundedIcon />
+                      )
+                    }
+                    onClick={() => void handleEnableDevicePush()}
+                  >
+                    Enable Push on This Device
+                  </Button>
+                )
+              ) : (
                 <Typography variant="body2" color="text.secondary">
-                  Status: <strong>{notificationPermission}</strong>
+                  Push notifications aren’t supported in this browser (on
+                  Android, open Worrywort in Chrome or install it to your home
+                  screen over HTTPS).
                 </Typography>
-              </Box>
-
-              {notificationPermission === "default" && (
-                <Button
-                  variant="outlined"
-                  color="primary"
-                  onClick={() => void requestNotificationPermission()}
-                >
-                  Allow Notifications
-                </Button>
-              )}
-              {notificationPermission === "granted" && (
-                <Chip label="Enabled" color="success" size="small" />
               )}
             </Stack>
 
             <Typography variant="caption" color="text.secondary">
-              For background reminders on your Android phone even when the app
-              is closed, we can add PWA Web Push notifications (Service Worker +
-              Rails push keys) in a next step.
+              Registered devices on your account: {serverSubCount}
             </Typography>
           </Stack>
         </CardContent>

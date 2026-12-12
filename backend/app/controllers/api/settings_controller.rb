@@ -16,11 +16,11 @@ module Api
     private
 
     def settings_params
-      params.require(:settings).permit(:worry_time, :worry_duration_minutes)
+      params.require(:settings).permit(:worry_time, :worry_duration_minutes, :timezone, :push_enabled)
     end
 
     def serialize_settings(settings)
-      settings.as_json(only: [ :id, :worry_time, :worry_duration_minutes, :updated_at ])
+      settings.as_json(only: [ :id, :worry_time, :worry_duration_minutes, :timezone, :push_enabled, :updated_at ])
     end
   end
 end

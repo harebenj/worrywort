@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   createWorry,
+  deletePushSubscription,
   deleteWorry,
   fetchSession,
   fetchSettings,
@@ -15,6 +16,11 @@ import {
   updateSettings,
   updateWorry,
 } from "@/lib/api";
+import {
+  getExistingPushSubscription,
+  registerServiceWorker,
+  syncExistingPushSubscription,
+} from "@/lib/push";
 import {
   formatTime12h,
   getWorryScheduleStatus,
@@ -47,16 +53,20 @@ interface WorryContextValue {
   toggleWorry: (worry: Worry) => Promise<Worry>;
   editWorry: (id: number, content: string) => Promise<Worry>;
   removeWorry: (id: number) => Promise<void>;
-  saveSettings: (
-    worryTime: string,
-    durationMinutes: number
-  ) => Promise<WorrySettings>;
+  saveSettings: (updates: {
+    worry_time: string;
+    worry_duration_minutes: number;
+    timezone?: string;
+    push_enabled?: boolean;
+  }) => Promise<WorrySettings>;
 }
 
 const DEFAULT_SETTINGS: WorrySettings = {
   id: 0,
   worry_time: "18:00",
   worry_duration_minutes: 30,
+  timezone: "America/New_York",
+  push_enabled: true,
   updated_at: "",
 };
 
@@ -224,7 +234,25 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
     [loadData]
   );
 
+  // Register PWA service worker and sync existing push subscription when signed in
+  React.useEffect(() => {
+    if (!user) return;
+    registerServiceWorker()
+      .then(() => syncExistingPushSubscription())
+      .catch(() => {
+        // Ignore service worker registration errors in unsupported contexts
+      });
+  }, [user]);
+
   const logout = React.useCallback(async () => {
+    try {
+      const existingSub = await getExistingPushSubscription();
+      if (existingSub) {
+        await deletePushSubscription(existingSub.endpoint);
+      }
+    } catch {
+      // Proceed with logout even if push cleanup fails
+    }
     await logoutSession();
     setAuthToken(null);
     setUser(null);
@@ -373,11 +401,13 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const saveSettings = React.useCallback(
-    async (worryTime: string, durationMinutes: number) => {
-      const updated = await updateSettings({
-        worry_time: worryTime,
-        worry_duration_minutes: durationMinutes,
-      });
+    async (updates: {
+      worry_time: string;
+      worry_duration_minutes: number;
+      timezone?: string;
+      push_enabled?: boolean;
+    }) => {
+      const updated = await updateSettings(updates);
       setSettings(updated);
       return updated;
     },

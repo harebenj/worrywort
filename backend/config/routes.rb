@@ -6,6 +6,12 @@ Rails.application.routes.draw do
     resource :password, only: [ :update ], controller: "passwords"
     resources :worries, only: [ :index, :create, :update, :destroy ]
     resource :settings, only: [ :show, :update ], controller: "settings"
+    resources :push_subscriptions, only: [ :index, :create ] do
+      collection do
+        delete :destroy
+        post :test
+      end
+    end
   end
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
