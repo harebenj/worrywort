@@ -59,7 +59,10 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
     return null;
   }
-  await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+  const registration = await navigator.serviceWorker.register("/sw.js", {
+    scope: "/",
+  });
+  registration.update().catch(() => {});
   return navigator.serviceWorker.ready;
 }
 
