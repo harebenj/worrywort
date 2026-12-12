@@ -9,7 +9,11 @@ fi
 # Map PaaS PORT (e.g., Railway) to Thruster HTTP_PORT while keeping Puma on TARGET_PORT
 if [ -n "$PORT" ] && [ -z "$HTTP_PORT" ]; then
   export HTTP_PORT="$PORT"
-  export TARGET_PORT="${TARGET_PORT:-3001}"
+  if [ "$PORT" = "3001" ]; then
+    export TARGET_PORT="${TARGET_PORT:-3002}"
+  else
+    export TARGET_PORT="${TARGET_PORT:-3001}"
+  fi
 fi
 
 exec "${@}"
