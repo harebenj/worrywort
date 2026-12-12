@@ -1,3 +1,10 @@
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  admin: boolean;
+}
+
 export type WorryStatus = "pending" | "completed";
 export type WorryCategory = "actionable" | "non_actionable" | null;
 

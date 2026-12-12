@@ -1,16 +1,63 @@
-import type { Worry, WorrySettings, WorryStatus } from "./types";
+import type { User, Worry, WorrySettings, WorryStatus } from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_ORIGIN
   ? `${process.env.NEXT_PUBLIC_API_ORIGIN.replace(/\/$/, "")}/api`
   : "/api";
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+const TOKEN_STORAGE_KEY = "worrywort_auth_token";
+
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+export function getAuthToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function requestJson<T>(
+  path: string,
+  init?: RequestInit,
+  options?: { skipAuthHandling?: boolean }
+): Promise<T> {
+  const token = getAuthToken();
+  const headers = new Headers(init?.headers);
+  headers.set("Content-Type", "application/json");
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...init?.headers,
-    },
+    headers,
   });
 
   if (response.status === 204) {
@@ -20,14 +67,68 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
+    if (response.status === 401 && !options?.skipAuthHandling) {
+      setAuthToken(null);
+      unauthorizedHandler?.();
+    }
     const message =
       Array.isArray(data?.errors) && data.errors.length > 0
         ? data.errors.join(", ")
         : `Request failed (${response.status})`;
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
 
   return data as T;
+}
+
+export async function fetchSession(): Promise<User> {
+  const data = await requestJson<{ user: User }>("/session");
+  return data.user;
+}
+
+export async function loginSession(
+  email: string,
+  password: string
+): Promise<{ token: string; user: User }> {
+  const data = await requestJson<{ token: string; user: User }>(
+    "/session",
+    {
+      method: "POST",
+      body: JSON.stringify({ session: { email, password } }),
+    },
+    { skipAuthHandling: true }
+  );
+  setAuthToken(data.token);
+  return data;
+}
+
+export async function logoutSession(): Promise<void> {
+  try {
+    await requestJson<void>(
+      "/session",
+      { method: "DELETE" },
+      { skipAuthHandling: true }
+    );
+  } finally {
+    setAuthToken(null);
+  }
+}
+
+export async function updatePassword(
+  currentPassword: string,
+  password: string,
+  passwordConfirmation: string
+): Promise<void> {
+  await requestJson<{ message: string }>("/password", {
+    method: "PATCH",
+    body: JSON.stringify({
+      password: {
+        current_password: currentPassword,
+        password,
+        password_confirmation: passwordConfirmation,
+      },
+    }),
+  });
 }
 
 export async function fetchWorries(): Promise<Worry[]> {

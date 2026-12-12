@@ -10,9 +10,30 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_104501) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_115201) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "sessions", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "token_digest", null: false
+    t.string "user_agent"
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token_digest"], name: "index_sessions_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
+  create_table "users", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "email", null: false
+    t.string "password_digest", null: false
+    t.boolean "admin", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email"], name: "index_users_on_email", unique: true
+  end
 
   create_table "worries", force: :cascade do |t|
     t.text "content", null: false
@@ -21,8 +42,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_104501) do
     t.datetime "completed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
     t.index ["created_at"], name: "index_worries_on_created_at"
     t.index ["status"], name: "index_worries_on_status"
+    t.index ["user_id"], name: "index_worries_on_user_id"
   end
 
   create_table "worry_settings", force: :cascade do |t|
@@ -30,5 +53,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_104501) do
     t.integer "worry_duration_minutes", default: 30, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["user_id"], name: "index_worry_settings_on_user_id", unique: true
   end
+
+  add_foreign_key "sessions", "users"
+  add_foreign_key "worries", "users"
+  add_foreign_key "worry_settings", "users"
 end

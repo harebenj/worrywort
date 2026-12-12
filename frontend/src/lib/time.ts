@@ -79,3 +79,38 @@ export function formatTimeUntil(minutes: number): string {
   if (mins === 0) return `in ${hrs}h`;
   return `in ${hrs}h ${mins}m`;
 }
+
+export function isOnOrAfterLocalDayStart(
+  isoTimestamp: string,
+  referenceDate: Date
+): boolean {
+  const target = new Date(isoTimestamp);
+  if (Number.isNaN(target.getTime())) return false;
+  const dayStart = new Date(referenceDate);
+  dayStart.setHours(0, 0, 0, 0);
+  return target.getTime() >= dayStart.getTime();
+}
+
+export function getLocalDayKey(isoTimestamp: string): string {
+  const date = new Date(isoTimestamp);
+  if (Number.isNaN(date.getTime())) return "unknown";
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+export function formatArchiveDayHeading(
+  isoTimestamp: string,
+  referenceDate: Date | null
+): string {
+  const date = new Date(isoTimestamp);
+  if (Number.isNaN(date.getTime())) return "Earlier";
+
+  return date.toLocaleDateString([], {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year:
+      referenceDate && date.getFullYear() === referenceDate.getFullYear()
+        ? undefined
+        : "numeric",
+  });
+}

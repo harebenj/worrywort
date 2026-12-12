@@ -2,6 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Accordion from "@mui/material/Accordion";
+import AccordionDetails from "@mui/material/AccordionDetails";
+import AccordionSummary from "@mui/material/AccordionSummary";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -21,10 +24,13 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
+import CheckCircleOutlineRoundedIcon from "@mui/icons-material/CheckCircleOutlineRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
 import PauseRoundedIcon from "@mui/icons-material/PauseRounded";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
@@ -41,13 +47,12 @@ import {
 } from "@/lib/timerStore";
 import type { Worry } from "@/lib/types";
 
-type FilterTab = "all" | "pending" | "completed";
-
 export default function WorryPeriodView() {
   const {
-    worries,
+    pendingWorries,
+    completedTodayWorries,
     pendingCount,
-    completedCount,
+    completedTodayCount,
     settings,
     loading,
     addWorry,
@@ -65,7 +70,6 @@ export default function WorryPeriodView() {
   );
 
   const [nowMs, setNowMs] = React.useState<number | null>(null);
-  const [filter, setFilter] = React.useState<FilterTab>("all");
   const [editingId, setEditingId] = React.useState<number | null>(null);
   const [editingText, setEditingText] = React.useState("");
   const [busyId, setBusyId] = React.useState<number | null>(null);
@@ -172,14 +176,6 @@ export default function WorryPeriodView() {
           )
         )
       : 0;
-
-  const filteredWorries = React.useMemo(() => {
-    if (filter === "pending")
-      return worries.filter((w) => w.status === "pending");
-    if (filter === "completed")
-      return worries.filter((w) => w.status === "completed");
-    return worries;
-  }, [worries, filter]);
 
   const handleToggle = async (worry: Worry) => {
     setBusyId(worry.id);
@@ -318,7 +314,7 @@ export default function WorryPeriodView() {
             {timerStatus === "completed" && (
               <Alert
                 severity="success"
-                sx={{ borderRadius: 3 }}
+                sx={{ borderRadius: "12px" }}
                 action={
                   <Button
                     color="inherit"
@@ -381,7 +377,7 @@ export default function WorryPeriodView() {
         </CardContent>
       </Card>
 
-      {/* Worry List Card */}
+      {/* Active Worry List Card */}
       <Card>
         <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
           <Stack spacing={2}>
@@ -394,7 +390,14 @@ export default function WorryPeriodView() {
               }}
             >
               <Box>
-                <Typography variant="h6">Your Worry List</Typography>
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                  <Typography variant="h6">To Work On</Typography>
+                  <Chip
+                    size="small"
+                    label={pendingCount}
+                    sx={{ bgcolor: "#F6E5E9", color: "#520E20" }}
+                  />
+                </Stack>
                 <Typography variant="body2" color="text.secondary">
                   Check off items as you problem-solve, plan, or let them go.
                 </Typography>
@@ -411,60 +414,28 @@ export default function WorryPeriodView() {
               </Button>
             </Stack>
 
-            <Stack
-              direction="row"
-              spacing={1}
-              useFlexGap
-              sx={{ flexWrap: "wrap" }}
-            >
-              <Chip
-                label={`All (${worries.length})`}
-                clickable
-                onClick={() => setFilter("all")}
-                color={filter === "all" ? "primary" : "default"}
-                variant={filter === "all" ? "filled" : "outlined"}
-              />
-              <Chip
-                label={`To Work On (${pendingCount})`}
-                clickable
-                onClick={() => setFilter("pending")}
-                color={filter === "pending" ? "primary" : "default"}
-                variant={filter === "pending" ? "filled" : "outlined"}
-              />
-              <Chip
-                label={`Completed (${completedCount})`}
-                clickable
-                onClick={() => setFilter("completed")}
-                color={filter === "completed" ? "primary" : "default"}
-                variant={filter === "completed" ? "filled" : "outlined"}
-              />
-            </Stack>
-
             <Divider />
 
             {loading ? (
               <Stack spacing={1.5}>
                 <Skeleton variant="rounded" height={64} />
                 <Skeleton variant="rounded" height={64} />
-                <Skeleton variant="rounded" height={64} />
               </Stack>
-            ) : filteredWorries.length === 0 ? (
+            ) : pendingWorries.length === 0 ? (
               <Box
                 sx={{
                   py: 4,
                   px: 2,
                   textAlign: "center",
                   bgcolor: "#FAF6F7",
-                  borderRadius: 3,
+                  borderRadius: "12px",
                   border: "1px dashed #DFB7C2",
                 }}
               >
                 <Typography variant="body1" gutterBottom sx={{ fontWeight: 500 }}>
-                  {filter === "completed"
-                    ? "No completed worries yet"
-                    : filter === "pending"
-                      ? "No pending worries — all caught up!"
-                      : "Your worry list is empty"}
+                  {completedTodayCount > 0
+                    ? "All caught up for today!"
+                    : "Your active worry list is empty"}
                 </Typography>
                 <Typography
                   variant="body2"
@@ -485,8 +456,7 @@ export default function WorryPeriodView() {
               </Box>
             ) : (
               <Stack spacing={1.25}>
-                {filteredWorries.map((worry) => {
-                  const isCompleted = worry.status === "completed";
+                {pendingWorries.map((worry) => {
                   const isEditing = editingId === worry.id;
                   const isBusy = busyId === worry.id;
 
@@ -495,23 +465,22 @@ export default function WorryPeriodView() {
                       key={worry.id}
                       sx={{
                         p: 1.5,
-                        borderRadius: 3,
-                        border: "1px solid",
-                        borderColor: isCompleted ? "#EFE3E6" : "#E5CDD3",
-                        bgcolor: isCompleted ? "#FAF6F7" : "#FFFFFF",
+                        borderRadius: "12px",
+                        border: "1px solid #E5CDD3",
+                        bgcolor: "#FFFFFF",
                         display: "flex",
                         alignItems: "flex-start",
                         gap: 1,
                       }}
                     >
                       <Checkbox
-                        checked={isCompleted}
+                        checked={false}
                         disabled={isBusy}
                         onChange={() => void handleToggle(worry)}
                         color="primary"
                         slotProps={{
                           input: {
-                            "aria-label": `Mark "${worry.content}" as ${isCompleted ? "pending" : "completed"}`,
+                            "aria-label": `Mark "${worry.content}" as completed`,
                           },
                         }}
                         sx={{ mt: -0.5 }}
@@ -553,15 +522,7 @@ export default function WorryPeriodView() {
                           <>
                             <Typography
                               variant="body1"
-                              sx={{
-                                textDecoration: isCompleted
-                                  ? "line-through"
-                                  : "none",
-                                color: isCompleted
-                                  ? "text.secondary"
-                                  : "text.primary",
-                                wordBreak: "break-word",
-                              }}
+                              sx={{ wordBreak: "break-word" }}
                             >
                               {worry.content}
                             </Typography>
@@ -573,14 +534,6 @@ export default function WorryPeriodView() {
                                 hour: "numeric",
                                 minute: "2-digit",
                               })}
-                              {isCompleted && worry.completed_at
-                                ? ` · Completed ${new Date(
-                                    worry.completed_at
-                                  ).toLocaleTimeString([], {
-                                    hour: "numeric",
-                                    minute: "2-digit",
-                                  })}`
-                                : ""}
                             </Typography>
                           </>
                         )}
@@ -615,6 +568,119 @@ export default function WorryPeriodView() {
           </Stack>
         </CardContent>
       </Card>
+
+      {/* Quiet Secondary Section: Completed Today */}
+      {!loading && completedTodayCount > 0 && (
+        <Accordion
+          defaultExpanded={false}
+          disableGutters
+          elevation={0}
+          sx={{
+            bgcolor: "#F5EFF1",
+            border: "1px solid #EAE0E3",
+            borderRadius: "16px !important",
+            "&::before": { display: "none" },
+          }}
+        >
+          <AccordionSummary
+            expandIcon={<ExpandMoreRoundedIcon sx={{ color: "text.secondary" }} />}
+            sx={{ px: 2.5, py: 0.5 }}
+          >
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <CheckCircleOutlineRoundedIcon
+                fontSize="small"
+                sx={{ color: "text.secondary" }}
+              />
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ fontWeight: 600 }}
+              >
+                Completed today ({completedTodayCount})
+              </Typography>
+            </Stack>
+          </AccordionSummary>
+          <AccordionDetails sx={{ px: 2.5, pt: 0, pb: 2 }}>
+            <Stack spacing={1}>
+              {completedTodayWorries.map((worry) => {
+                const isBusy = busyId === worry.id;
+                return (
+                  <Box
+                    key={worry.id}
+                    sx={{
+                      px: 1.5,
+                      py: 1,
+                      borderRadius: "12px",
+                      bgcolor: "rgba(255,255,255,0.7)",
+                      border: "1px solid #EAE0E3",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1,
+                    }}
+                  >
+                    <Checkbox
+                      size="small"
+                      checked
+                      disabled={isBusy}
+                      onChange={() => void handleToggle(worry)}
+                      color="primary"
+                      slotProps={{
+                        input: {
+                          "aria-label": `Reopen "${worry.content}"`,
+                        },
+                      }}
+                    />
+                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{
+                          textDecoration: "line-through",
+                          wordBreak: "break-word",
+                        }}
+                      >
+                        {worry.content}
+                      </Typography>
+                      {worry.completed_at && (
+                        <Typography variant="caption" color="text.secondary">
+                          Completed at{" "}
+                          {new Date(worry.completed_at).toLocaleTimeString([], {
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
+                        </Typography>
+                      )}
+                    </Box>
+                    <IconButton
+                      size="small"
+                      aria-label="Delete completed worry"
+                      disabled={isBusy}
+                      onClick={() => void handleDelete(worry.id)}
+                      sx={{ color: "text.secondary" }}
+                    >
+                      <DeleteOutlineRoundedIcon fontSize="small" />
+                    </IconButton>
+                  </Box>
+                );
+              })}
+            </Stack>
+          </AccordionDetails>
+        </Accordion>
+      )}
+
+      {/* Subtle link to Completed Archive (prior dates) */}
+      <Box sx={{ display: "flex", justifyContent: "center", pt: 0.5 }}>
+        <Button
+          component={Link}
+          href="/worry-period/archive"
+          size="small"
+          color="inherit"
+          startIcon={<HistoryRoundedIcon fontSize="small" />}
+          sx={{ color: "text.secondary" }}
+        >
+          Completed Archive
+        </Button>
+      </Box>
 
       {/* Quick Add Dialog */}
       <Dialog

@@ -1,9 +1,14 @@
-# This file should ensure the existence of records required to run the application in every environment (production,
-# development, test). The code here should be idempotent so that it can be executed at any point in every environment.
-# The data can then be loaded with the bin/rails db:seed command (or created alongside the database with db:setup).
-#
-# Example:
-#
-#   ["Action", "Comedy", "Drama", "Horror"].each do |genre_name|
-#     MovieGenre.find_or_create_by!(name: genre_name)
-#   end
+admin_email = ENV["INITIAL_ADMIN_EMAIL"]
+admin_password = ENV["INITIAL_ADMIN_PASSWORD"]
+
+if admin_email.present? && admin_password.present?
+  admin = User.find_or_create_by!(email: admin_email) do |user|
+    user.name = ENV.fetch("INITIAL_ADMIN_NAME", "Admin User")
+    user.admin = true
+    user.password = admin_password
+  end
+
+  admin.settings_record
+else
+  puts "Skipping admin seed: set INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD to create an initial admin user."
+end

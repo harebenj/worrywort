@@ -1,8 +1,15 @@
 #!/bin/bash -e
 
-# If running the rails server then create or migrate existing database
+# If running the rails server then prepare the database and seed initial admin user
 if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
   ./bin/rails db:prepare
+  ./bin/rails db:seed
+fi
+
+# Map PaaS PORT (e.g., Railway) to Thruster HTTP_PORT while keeping Puma on TARGET_PORT
+if [ -n "$PORT" ] && [ -z "$HTTP_PORT" ]; then
+  export HTTP_PORT="$PORT"
+  export TARGET_PORT="${TARGET_PORT:-3001}"
 fi
 
 exec "${@}"

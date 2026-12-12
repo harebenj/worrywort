@@ -3,13 +3,13 @@ module Api
     before_action :set_worry, only: [ :update, :destroy ]
 
     def index
-      worries = Worry.ordered_for_period
+      worries = current_user.worries.ordered_for_period
       worries = worries.where(status: params[:status]) if params[:status].present?
       render json: { worries: worries.map { |worry| serialize_worry(worry) } }
     end
 
     def create
-      worry = Worry.new(worry_params)
+      worry = current_user.worries.new(worry_params)
       if worry.save
         render json: { worry: serialize_worry(worry) }, status: :created
       else
@@ -33,7 +33,7 @@ module Api
     private
 
     def set_worry
-      @worry = Worry.find(params[:id])
+      @worry = current_user.worries.find(params[:id])
     rescue ActiveRecord::RecordNotFound
       render json: { errors: [ "Worry not found" ] }, status: :not_found
     end

@@ -2,6 +2,8 @@ class Worry < ApplicationRecord
   STATUSES = %w[pending completed].freeze
   CATEGORIES = %w[actionable non_actionable].freeze
 
+  belongs_to :user
+
   validates :content, presence: true, length: { maximum: 2000 }
   validates :status, inclusion: { in: STATUSES }
   validates :category, inclusion: { in: CATEGORIES }, allow_nil: true

@@ -1,18 +1,26 @@
 require "test_helper"
 
 class WorryTest < ActiveSupport::TestCase
+  setup do
+    @user = User.create!(
+      name: "Tester",
+      email: "worry_test@example.com",
+      password: "password123"
+    )
+  end
+
   test "requires content and defaults to pending" do
-    worry = Worry.new(content: "Finish tax paperwork")
+    worry = @user.worries.new(content: "Finish tax paperwork")
     assert worry.valid?
     assert_equal "pending", worry.status
     assert_nil worry.completed_at
 
-    invalid = Worry.new(content: "   ")
+    invalid = @user.worries.new(content: "   ")
     assert_not invalid.valid?
   end
 
   test "syncs completed_at when status changes" do
-    worry = Worry.create!(content: "Call dentist")
+    worry = @user.worries.create!(content: "Call dentist")
     assert_nil worry.completed_at
 
     worry.update!(status: "completed")
@@ -23,7 +31,7 @@ class WorryTest < ActiveSupport::TestCase
   end
 
   test "validates optional future category values" do
-    worry = Worry.new(content: "Check schedule", category: "actionable")
+    worry = @user.worries.new(content: "Check schedule", category: "actionable")
     assert worry.valid?
 
     worry.category = "non_actionable"

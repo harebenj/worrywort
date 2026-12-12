@@ -1,11 +1,11 @@
 module Api
   class SettingsController < ApplicationController
     def show
-      render json: { settings: serialize_settings(WorrySetting.current) }
+      render json: { settings: serialize_settings(current_user.settings_record) }
     end
 
     def update
-      settings = WorrySetting.current
+      settings = current_user.settings_record
       if settings.update(settings_params)
         render json: { settings: serialize_settings(settings) }
       else

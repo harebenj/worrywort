@@ -11,6 +11,7 @@ import BottomNavigationAction from "@mui/material/BottomNavigationAction";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
 import Container from "@mui/material/Container";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -30,6 +31,7 @@ import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import NotificationsActiveRoundedIcon from "@mui/icons-material/NotificationsActiveRounded";
 import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
 import SpaRoundedIcon from "@mui/icons-material/SpaRounded";
+import LoginView from "@/components/LoginView";
 import { useWorryApp } from "@/components/WorryProvider";
 import { formatTime12h } from "@/lib/time";
 import { startNewWorryPeriodTimer } from "@/lib/timerStore";
@@ -40,6 +42,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const {
+    user,
+    authChecking,
     pendingCount,
     settings,
     error,
@@ -49,14 +53,35 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     refresh,
   } = useWorryApp();
 
-  const currentTab = NAV_ROUTES.includes(
-    pathname as (typeof NAV_ROUTES)[number]
-  )
-    ? pathname
-    : false;
+  if (authChecking) {
+    return (
+      <Box
+        sx={{
+          minHeight: "100dvh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          bgcolor: "background.default",
+        }}
+      >
+        <CircularProgress color="primary" />
+      </Box>
+    );
+  }
+
+  if (!user) {
+    return <LoginView />;
+  }
+
+  const currentTab = pathname.startsWith("/worry-period")
+    ? "/worry-period"
+    : NAV_ROUTES.includes(pathname as (typeof NAV_ROUTES)[number])
+      ? pathname
+      : false;
 
   const isCaptureRoute = pathname === "/capture";
   const isWorryPeriodRoute = pathname === "/worry-period";
+  const hideLogWorryFab = isCaptureRoute || isWorryPeriodRoute;
 
   const handleStartWorryPeriod = () => {
     dismissPromptForToday();
@@ -186,7 +211,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   Retry
                 </Button>
               }
-              sx={{ borderRadius: 3 }}
+              sx={{ borderRadius: "12px" }}
             >
               {error}
             </Alert>
@@ -197,7 +222,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               severity="info"
               icon={<NotificationsActiveRoundedIcon />}
               sx={{
-                borderRadius: 3,
+                borderRadius: "12px",
                 bgcolor: "#F6E5E9",
                 color: "#520E20",
                 border: "1px solid #DFB7C2",
@@ -224,7 +249,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </Stack>
       </Container>
 
-      {!isCaptureRoute && (
+      {!hideLogWorryFab && (
         <Fab
           color="primary"
           variant="extended"

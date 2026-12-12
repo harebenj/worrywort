@@ -4,28 +4,44 @@ import * as React from "react";
 import {
   createWorry,
   deleteWorry,
+  fetchSession,
   fetchSettings,
   fetchWorries,
+  getAuthToken,
+  loginSession,
+  logoutSession,
+  setAuthToken,
+  setUnauthorizedHandler,
   updateSettings,
   updateWorry,
 } from "@/lib/api";
 import {
   formatTime12h,
   getWorryScheduleStatus,
+  isOnOrAfterLocalDayStart,
   type WorryScheduleStatus,
 } from "@/lib/time";
-import type { Worry, WorrySettings } from "@/lib/types";
+import type { User, Worry, WorrySettings } from "@/lib/types";
 
 interface WorryContextValue {
+  user: User | null;
+  authChecking: boolean;
   worries: Worry[];
+  pendingWorries: Worry[];
+  completedTodayWorries: Worry[];
+  archivedWorries: Worry[];
   pendingCount: number;
-  completedCount: number;
+  completedTodayCount: number;
+  archivedCount: number;
   settings: WorrySettings;
   loading: boolean;
   error: string | null;
+  now: Date | null;
   schedule: WorryScheduleStatus;
   promptOpen: boolean;
   dismissPromptForToday: () => void;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
   refresh: () => Promise<void>;
   addWorry: (content: string) => Promise<Worry>;
   toggleWorry: (worry: Worry) => Promise<Worry>;
@@ -73,6 +89,8 @@ const WorryContext = React.createContext<WorryContextValue | undefined>(
 );
 
 export function WorryProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = React.useState<User | null>(null);
+  const [authChecking, setAuthChecking] = React.useState(true);
   const [worries, setWorries] = React.useState<Worry[]>([]);
   const [settings, setSettings] =
     React.useState<WorrySettings>(DEFAULT_SETTINGS);
@@ -86,6 +104,17 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
     getDismissServerSnapshot
   );
 
+  React.useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null);
+      setWorries([]);
+      setSettings(DEFAULT_SETTINGS);
+      setError(null);
+      setLoading(false);
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
   const loadData = React.useCallback(async () => {
     const [loadedWorries, loadedSettings] = await Promise.all([
       fetchWorries(),
@@ -95,6 +124,7 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refresh = React.useCallback(async () => {
+    if (!getAuthToken()) return;
     try {
       const { loadedWorries, loadedSettings } = await loadData();
       setError(null);
@@ -113,9 +143,24 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     let active = true;
-    loadData()
-      .then(({ loadedWorries, loadedSettings }) => {
+    const token = getAuthToken();
+
+    if (!token) {
+      Promise.resolve().then(() => {
         if (!active) return;
+        setNow(new Date());
+        setAuthChecking(false);
+        setLoading(false);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    Promise.all([fetchSession(), loadData()])
+      .then(([loadedUser, { loadedWorries, loadedSettings }]) => {
+        if (!active) return;
+        setUser(loadedUser);
         setError(null);
         setNow(new Date());
         setWorries(loadedWorries);
@@ -124,14 +169,22 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
       .catch((err) => {
         if (!active) return;
         setNow(new Date());
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to connect to Worrywort backend."
-        );
+        // If session token wasn't cleared by 401 handler (e.g., network down), keep error
+        if (!getAuthToken()) {
+          setUser(null);
+        } else {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to connect to Worrywort backend."
+          );
+        }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setAuthChecking(false);
+          setLoading(false);
+        }
       });
 
     return () => {
@@ -147,6 +200,39 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, []);
 
+  const login = React.useCallback(
+    async (email: string, password: string) => {
+      const result = await loginSession(email, password);
+      setUser(result.user);
+      setLoading(true);
+      try {
+        const { loadedWorries, loadedSettings } = await loadData();
+        setError(null);
+        setNow(new Date());
+        setWorries(loadedWorries);
+        setSettings(loadedSettings);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Signed in, but could not load worries."
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [loadData]
+  );
+
+  const logout = React.useCallback(async () => {
+    await logoutSession();
+    setAuthToken(null);
+    setUser(null);
+    setWorries([]);
+    setSettings(DEFAULT_SETTINGS);
+    setError(null);
+  }, []);
+
   const schedule = React.useMemo(
     () =>
       getWorryScheduleStatus(
@@ -157,14 +243,50 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
     [settings.worry_time, settings.worry_duration_minutes, now]
   );
 
-  const pendingCount = React.useMemo(
-    () => worries.filter((w) => w.status === "pending").length,
+  const pendingWorries = React.useMemo(
+    () => worries.filter((w) => w.status === "pending"),
     [worries]
   );
 
-  const completedCount = worries.length - pendingCount;
+  const { completedTodayWorries, archivedWorries } = React.useMemo(() => {
+    const completed = worries
+      .filter((w) => w.status === "completed")
+      .sort((a, b) => {
+        const timeA = new Date(a.completed_at ?? a.updated_at).getTime();
+        const timeB = new Date(b.completed_at ?? b.updated_at).getTime();
+        return timeB - timeA;
+      });
+
+    if (!now) {
+      return {
+        completedTodayWorries: [] as Worry[],
+        archivedWorries: [] as Worry[],
+      };
+    }
+
+    const today: Worry[] = [];
+    const archived: Worry[] = [];
+    for (const worry of completed) {
+      const completedStamp = worry.completed_at ?? worry.updated_at;
+      if (isOnOrAfterLocalDayStart(completedStamp, now)) {
+        today.push(worry);
+      } else {
+        archived.push(worry);
+      }
+    }
+
+    return {
+      completedTodayWorries: today,
+      archivedWorries: archived,
+    };
+  }, [worries, now]);
+
+  const pendingCount = pendingWorries.length;
+  const completedTodayCount = completedTodayWorries.length;
+  const archivedCount = archivedWorries.length;
 
   const promptOpen =
+    Boolean(user) &&
     !loading &&
     schedule.isWithinWindow &&
     dismissedDate !== schedule.todayKey;
@@ -264,15 +386,24 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
 
   const value = React.useMemo<WorryContextValue>(
     () => ({
+      user,
+      authChecking,
       worries,
+      pendingWorries,
+      completedTodayWorries,
+      archivedWorries,
       pendingCount,
-      completedCount,
+      completedTodayCount,
+      archivedCount,
       settings,
       loading,
       error,
+      now,
       schedule,
       promptOpen,
       dismissPromptForToday,
+      login,
+      logout,
       refresh,
       addWorry,
       toggleWorry,
@@ -281,15 +412,24 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
       saveSettings,
     }),
     [
+      user,
+      authChecking,
       worries,
+      pendingWorries,
+      completedTodayWorries,
+      archivedWorries,
       pendingCount,
-      completedCount,
+      completedTodayCount,
+      archivedCount,
       settings,
       loading,
       error,
+      now,
       schedule,
       promptOpen,
       dismissPromptForToday,
+      login,
+      logout,
       refresh,
       addWorry,
       toggleWorry,

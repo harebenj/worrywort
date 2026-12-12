@@ -1,6 +1,9 @@
 class WorrySetting < ApplicationRecord
   TIME_FORMAT_REGEX = /\A([01]\d|2[0-3]):[0-5]\d\z/
 
+  belongs_to :user
+
+  validates :user_id, uniqueness: true
   validates :worry_time, presence: true, format: {
     with: TIME_FORMAT_REGEX,
     message: "must be in 24-hour HH:MM format"
@@ -10,11 +13,4 @@ class WorrySetting < ApplicationRecord
     greater_than_or_equal_to: 1,
     less_than_or_equal_to: 180
   }
-
-  # Returns the single settings record for the personal app, creating defaults on first access.
-  def self.current
-    first || create!
-  rescue ActiveRecord::RecordNotUnique
-    first!
-  end
 end

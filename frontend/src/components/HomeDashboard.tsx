@@ -23,17 +23,17 @@ import { startNewWorryPeriodTimer } from "@/lib/timerStore";
 
 export default function HomeDashboard() {
   const {
-    worries,
+    pendingWorries,
     pendingCount,
-    completedCount,
+    completedTodayCount,
     settings,
     loading,
     schedule,
   } = useWorryApp();
 
   const pendingPreview = React.useMemo(
-    () => worries.filter((w) => w.status === "pending").slice(0, 4),
-    [worries]
+    () => pendingWorries.slice(0, 4),
+    [pendingWorries]
   );
 
   return (
@@ -65,18 +65,9 @@ export default function HomeDashboard() {
               }}
             />
 
-            <Box>
-              <Typography variant="h4" component="h1" gutterBottom>
-                Feeling a worry right now?
-              </Typography>
-              <Typography
-                variant="body1"
-                sx={{ color: "rgba(255,255,255,0.88)", maxWidth: 540 }}
-              >
-                Check whether you can act on it right now. If not, park it
-                here so your mind can return to the present until Worry Period.
-              </Typography>
-            </Box>
+            <Typography variant="h4" component="h1">
+              Feeling a worry right now?
+            </Typography>
 
             <Box sx={{ pt: 0.5 }}>
               <Button
@@ -227,15 +218,15 @@ export default function HomeDashboard() {
                 <Box
                   sx={{
                     p: 2,
-                    borderRadius: 3,
+                    borderRadius: "12px",
                     bgcolor: "#FAF6F7",
                     border: "1px dashed #DFB7C2",
                   }}
                 >
                   <Typography variant="body2" color="text.secondary">
                     No worries waiting right now.
-                    {completedCount > 0
-                      ? ` You’ve resolved ${completedCount} ${completedCount === 1 ? "worry" : "worries"} so far.`
+                    {completedTodayCount > 0
+                      ? ` You’ve resolved ${completedTodayCount} ${completedTodayCount === 1 ? "worry" : "worries"} today.`
                       : " When a worry pops up, tap “I’m having a worry” above."}
                   </Typography>
                 </Box>
@@ -247,7 +238,7 @@ export default function HomeDashboard() {
                       sx={{
                         px: 1.75,
                         py: 1.1,
-                        borderRadius: 2.5,
+                        borderRadius: "12px",
                         bgcolor: "#FAF6F7",
                         border: "1px solid #EFE3E6",
                       }}
@@ -281,7 +272,7 @@ export default function HomeDashboard() {
                 color="primary"
                 endIcon={<ArrowForwardRoundedIcon />}
               >
-                View all worries ({worries.length})
+                Open Worry Period
               </Button>
             </Box>
           </CardContent>

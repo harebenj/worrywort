@@ -2,6 +2,8 @@ Rails.application.routes.draw do
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
   namespace :api do
+    resource :session, only: [ :show, :create, :destroy ], controller: "sessions"
+    resource :password, only: [ :update ], controller: "passwords"
     resources :worries, only: [ :index, :create, :update, :destroy ]
     resource :settings, only: [ :show, :update ], controller: "settings"
   end

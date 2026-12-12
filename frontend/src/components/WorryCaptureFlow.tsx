@@ -53,12 +53,21 @@ export default function WorryCaptureFlow() {
     }
   };
 
-  const resetFlow = () => {
+  const resetFlow = React.useCallback(() => {
     setWorryText("");
     setSavedText("");
     setSubmitError(null);
+    setSubmitting(false);
     setStep("triage");
-  };
+  }, []);
+
+  // Next.js 16 Cache Components keeps hidden routes mounted via <Activity>.
+  // Reset when leaving /capture so the next visit starts fresh at Step 1.
+  React.useEffect(() => {
+    return () => {
+      resetFlow();
+    };
+  }, [resetFlow]);
 
   return (
     <Stack spacing={2.5} sx={{ maxWidth: 640, mx: "auto", width: "100%" }}>
@@ -300,7 +309,7 @@ export default function WorryCaptureFlow() {
               <Box
                 sx={{
                   p: 2,
-                  borderRadius: 3,
+                  borderRadius: "12px",
                   bgcolor: "#FAF6F7",
                   border: "1px solid #EFE3E6",
                 }}
