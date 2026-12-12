@@ -38,6 +38,13 @@ import { formatTime12h } from "@/lib/time";
 
 const DURATION_PRESETS = [15, 20, 30, 45, 60];
 
+const QUARTER_HOUR_TIMES: string[] = Array.from({ length: 96 }, (_, idx) => {
+  const totalMinutes = idx * 15;
+  const hours = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+  const minutes = String(totalMinutes % 60).padStart(2, "0");
+  return `${hours}:${minutes}`;
+});
+
 const COMMON_TIMEZONES = [
   "America/New_York",
   "America/Chicago",
@@ -103,6 +110,13 @@ export default function SettingsView() {
   const pushEnabled = draftPushEnabled ?? settings.push_enabled;
 
   const browserTimezone = React.useMemo(() => getBrowserTimeZone(), []);
+  const timeOptions = React.useMemo(() => {
+    if (!worryTime || QUARTER_HOUR_TIMES.includes(worryTime)) {
+      return QUARTER_HOUR_TIMES;
+    }
+    return [...QUARTER_HOUR_TIMES, worryTime].sort();
+  }, [worryTime]);
+
   const timezoneOptions = React.useMemo(() => {
     const set = new Set(COMMON_TIMEZONES);
     if (timezone) set.add(timezone);
@@ -353,14 +367,29 @@ export default function SettingsView() {
               {formError && <Alert severity="error">{formError}</Alert>}
 
               <TextField
+                select
                 label="Daily Worry Time"
-                type="time"
                 value={worryTime}
                 onChange={(e) => setDraftTime(e.target.value)}
-                slotProps={{ inputLabel: { shrink: true } }}
-                helperText={`Currently set to ${formatTime12h(worryTime)}`}
+                slotProps={{
+                  select: {
+                    MenuProps: {
+                      slotProps: {
+                        paper: {
+                          sx: { maxHeight: 320 },
+                        },
+                      },
+                    },
+                  },
+                }}
                 fullWidth
-              />
+              >
+                {timeOptions.map((time24) => (
+                  <MenuItem key={time24} value={time24}>
+                    {formatTime12h(time24)}
+                  </MenuItem>
+                ))}
+              </TextField>
 
               <TextField
                 select

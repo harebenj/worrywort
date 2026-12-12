@@ -81,7 +81,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const isCaptureRoute = pathname === "/capture";
   const isWorryPeriodRoute = pathname === "/worry-period";
-  const hideLogWorryFab = isCaptureRoute || isWorryPeriodRoute;
+  const isSettingsRoute = pathname === "/settings";
+  const hideLogWorryFab =
+    isCaptureRoute || isWorryPeriodRoute || isSettingsRoute;
 
   const handleStartWorryPeriod = () => {
     dismissPromptForToday();
