@@ -1,0 +1,81 @@
+export function formatTime12h(time24: string): string {
+  const [hoursRaw, minutesRaw] = time24.split(":").map(Number);
+  if (Number.isNaN(hoursRaw) || Number.isNaN(minutesRaw)) {
+    return time24;
+  }
+  const period = hoursRaw >= 12 ? "PM" : "AM";
+  const hours12 = hoursRaw % 12 === 0 ? 12 : hoursRaw % 12;
+  return `${hours12}:${String(minutesRaw).padStart(2, "0")} ${period}`;
+}
+
+export function formatCountdownMMSS(totalSeconds: number): string {
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(clamped / 60);
+  const seconds = clamped % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+export interface WorryScheduleStatus {
+  isWithinWindow: boolean;
+  hasPassedToday: boolean;
+  nextStart: Date;
+  windowEnd: Date;
+  minutesUntilNext: number;
+  todayKey: string;
+}
+
+export function getWorryScheduleStatus(
+  worryTime: string,
+  durationMinutes: number,
+  now: Date | null
+): WorryScheduleStatus {
+  if (!now) {
+    return {
+      isWithinWindow: false,
+      hasPassedToday: false,
+      nextStart: new Date(0),
+      windowEnd: new Date(0),
+      minutesUntilNext: 0,
+      todayKey: "",
+    };
+  }
+
+  const [hours, minutes] = worryTime.split(":").map(Number);
+  const startToday = new Date(now);
+  startToday.setHours(Number.isNaN(hours) ? 18 : hours, Number.isNaN(minutes) ? 0 : minutes, 0, 0);
+
+  const windowEnd = new Date(startToday.getTime() + durationMinutes * 60 * 1000);
+  const isWithinWindow = now >= startToday && now < windowEnd;
+  const hasPassedToday = now >= windowEnd;
+
+  const nextStart = new Date(startToday);
+  if (now >= startToday) {
+    nextStart.setDate(nextStart.getDate() + 1);
+  }
+
+  const targetForCountdown = isWithinWindow ? startToday : now < startToday ? startToday : nextStart;
+  const minutesUntilNext = Math.max(
+    0,
+    Math.ceil((targetForCountdown.getTime() - now.getTime()) / 60000)
+  );
+
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+  return {
+    isWithinWindow,
+    hasPassedToday,
+    nextStart,
+    windowEnd,
+    minutesUntilNext,
+    todayKey,
+  };
+}
+
+export function formatTimeUntil(minutes: number): string {
+  if (minutes <= 0) return "Now";
+  const hrs = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hrs === 0) return `in ${mins}m`;
+  if (mins === 0) return `in ${hrs}h`;
+  return `in ${hrs}h ${mins}m`;
+}
