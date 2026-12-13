@@ -254,7 +254,30 @@ export default function WorryPeriodView() {
     }
   };
 
-  const renderActiveRow = (worry: Worry, showScheduledChip = false) => {
+  const upcomingGroups = React.useMemo(() => {
+    const groups = new Map<
+      string,
+      { dateKey: string; label: string; items: Worry[] }
+    >();
+
+    for (const worry of upcomingWorries) {
+      const dateKey = worry.scheduled_for ?? "unscheduled";
+      let existing = groups.get(dateKey);
+      if (!existing) {
+        existing = {
+          dateKey,
+          label: formatScheduledDateLabel(dateKey, schedule.todayKey),
+          items: [],
+        };
+        groups.set(dateKey, existing);
+      }
+      existing.items.push(worry);
+    }
+
+    return Array.from(groups.values());
+  }, [upcomingWorries, schedule.todayKey]);
+
+  const renderActiveRow = (worry: Worry) => {
     const isBusy = busyId === worry.id;
 
     return (
@@ -348,23 +371,6 @@ export default function WorryPeriodView() {
                 label={`${worry.sub_worry_counts.completed}/${worry.sub_worry_counts.total} steps`}
                 variant="outlined"
                 sx={{ height: 20, fontSize: "0.7rem" }}
-              />
-            )}
-
-            {showScheduledChip && worry.scheduled_for && (
-              <Chip
-                size="small"
-                icon={<EventRoundedIcon sx={{ fontSize: 13 }} />}
-                label={formatScheduledDateLabel(
-                  worry.scheduled_for,
-                  schedule.todayKey
-                )}
-                sx={{
-                  height: 20,
-                  fontSize: "0.7rem",
-                  bgcolor: "#F6E5E9",
-                  color: "#520E20",
-                }}
               />
             )}
           </Stack>
@@ -651,9 +657,42 @@ export default function WorryPeriodView() {
               </Typography>
             </Stack>
           </AccordionSummary>
-          <AccordionDetails sx={{ px: 2.5, pt: 0, pb: 2 }}>
+          <AccordionDetails sx={{ px: 2, pt: 0, pb: 2 }}>
             <Stack spacing={1}>
-              {upcomingWorries.map((worry) => renderActiveRow(worry, true))}
+              {upcomingGroups.map((group) => (
+                <Accordion
+                  key={group.dateKey}
+                  defaultExpanded={false}
+                  disableGutters
+                  elevation={0}
+                  sx={{
+                    bgcolor: "#FFFFFF",
+                    border: "1px solid #EAE0E3",
+                    borderRadius: "12px !important",
+                    overflow: "hidden",
+                    "&::before": { display: "none" },
+                  }}
+                >
+                  <AccordionSummary
+                    expandIcon={
+                      <ExpandMoreRoundedIcon
+                        fontSize="small"
+                        sx={{ color: "text.secondary" }}
+                      />
+                    }
+                    sx={{ px: 2, py: 0.25 }}
+                  >
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {group.label} ({group.items.length})
+                    </Typography>
+                  </AccordionSummary>
+                  <AccordionDetails sx={{ px: 1.5, pt: 0, pb: 1.5 }}>
+                    <Stack spacing={1}>
+                      {group.items.map((worry) => renderActiveRow(worry))}
+                    </Stack>
+                  </AccordionDetails>
+                </Accordion>
+              ))}
             </Stack>
           </AccordionDetails>
         </Accordion>
