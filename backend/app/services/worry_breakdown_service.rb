@@ -5,7 +5,7 @@ class WorryBreakdownService
   class MissingApiKeyError < StandardError; end
   class GenerationError < StandardError; end
 
-  DEFAULT_MODEL = "gemini-2.5-flash"
+  DEFAULT_MODEL = "gemini-3.5-flash-lite"
   API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
   def self.api_key
