@@ -37,6 +37,7 @@ import EventRoundedIcon from "@mui/icons-material/EventRounded";
 import NotesRoundedIcon from "@mui/icons-material/NotesRounded";
 import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
 import SubdirectoryArrowRightRoundedIcon from "@mui/icons-material/SubdirectoryArrowRightRounded";
+import DatePickerField from "@/components/DatePickerField";
 import { useWorryApp } from "@/components/WorryProvider";
 import { fetchWorry, suggestSubWorries } from "@/lib/api";
 import {
@@ -322,7 +323,7 @@ export default function WorryDetailView() {
       const stamp = Date.now();
       const mapped: EditableSuggestion[] = items.map((item, idx) => ({
         key: `${stamp}-${idx}`,
-        selected: true,
+        selected: false,
         content: item.content,
         timing: item.timing,
       }));
@@ -368,17 +369,17 @@ export default function WorryDetailView() {
     (s) => s.selected && s.content.trim().length > 0
   ).length;
 
-  const handleAddSelectedSuggestions = async () => {
-    if (!worry || addingSuggestions) return;
-    const toAdd = suggestions.filter(
-      (s) => s.selected && s.content.trim().length > 0
-    );
-    if (toAdd.length === 0) return;
+  const nonEmptySuggestionCount = suggestions.filter(
+    (s) => s.content.trim().length > 0
+  ).length;
+
+  const addSuggestionItems = async (itemsToAdd: EditableSuggestion[]) => {
+    if (!worry || addingSuggestions || itemsToAdd.length === 0) return;
 
     setAddingSuggestions(true);
     setSuggestionsError(null);
     try {
-      for (const item of toAdd) {
+      for (const item of itemsToAdd) {
         await addWorry({
           content: item.content.trim(),
           parent_id: worry.id,
@@ -389,19 +390,29 @@ export default function WorryDetailView() {
       setSuggestions([]);
       await loadDetail();
       setToast(
-        `${toAdd.length} suggested ${
-          toAdd.length === 1 ? "sub-worry" : "sub-worries"
+        `${itemsToAdd.length} suggested ${
+          itemsToAdd.length === 1 ? "sub-worry" : "sub-worries"
         } added`
       );
     } catch (err) {
       setSuggestionsError(
-        err instanceof Error
-          ? err.message
-          : "Could not add selected sub-worries."
+        err instanceof Error ? err.message : "Could not add sub-worries."
       );
     } finally {
       setAddingSuggestions(false);
     }
+  };
+
+  const handleAddSelectedSuggestions = () => {
+    const toAdd = suggestions.filter(
+      (s) => s.selected && s.content.trim().length > 0
+    );
+    void addSuggestionItems(toAdd);
+  };
+
+  const handleAddAllSuggestions = () => {
+    const toAdd = suggestions.filter((s) => s.content.trim().length > 0);
+    void addSuggestionItems(toAdd);
   };
 
   if (loading) {
@@ -741,7 +752,11 @@ export default function WorryDetailView() {
                   />
                 )}
                 <Chip
-                  label="Pick date"
+                  label={
+                    isFuture && worry.scheduled_for !== tomorrowKey
+                      ? formatScheduledDateLabel(worry.scheduled_for, todayKey)
+                      : "Pick date"
+                  }
                   clickable
                   disabled={busy}
                   onClick={() => setCustomDateOpen((prev) => !prev)}
@@ -761,22 +776,18 @@ export default function WorryDetailView() {
               </Stack>
 
               {customDateOpen && (
-                <Box sx={{ mt: 1.5, maxWidth: 240 }}>
-                  <TextField
-                    type="date"
-                    size="small"
+                <Box sx={{ mt: 1.5, maxWidth: 260 }}>
+                  <DatePickerField
                     label="Schedule date"
                     value={worry.scheduled_for ?? todayKey}
-                    slotProps={{
-                      inputLabel: { shrink: true },
-                      htmlInput: { min: todayKey },
-                    }}
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        void handleScheduleChange(e.target.value);
+                    minDate={todayKey}
+                    todayDate={todayKey}
+                    disabled={busy}
+                    onChange={(dateKey) => {
+                      if (dateKey) {
+                        void handleScheduleChange(dateKey);
                       }
                     }}
-                    fullWidth
                   />
                 </Box>
               )}
@@ -895,8 +906,8 @@ export default function WorryDetailView() {
                       Suggested steps
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                      Review, edit, or adjust timing before adding them to your
-                      list.
+                      Select any steps you want to add, or edit text and timing
+                      before saving.
                     </Typography>
                   </Box>
 
@@ -909,8 +920,9 @@ export default function WorryDetailView() {
                           borderRadius: "10px",
                           bgcolor: "#FFFFFF",
                           border: "1px solid",
-                          borderColor: item.selected ? "#DFC4CA" : "#EFE3E6",
-                          opacity: item.selected ? 1 : 0.72,
+                          borderColor: item.selected
+                            ? "primary.main"
+                            : "#EAE0E3",
                         }}
                       >
                         <Stack
@@ -999,7 +1011,12 @@ export default function WorryDetailView() {
                   <Stack
                     direction="row"
                     spacing={1}
-                    sx={{ alignItems: "center", justifyContent: "flex-end" }}
+                    useFlexGap
+                    sx={{
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      justifyContent: "flex-end",
+                    }}
                   >
                     <Button
                       size="small"
@@ -1008,6 +1025,16 @@ export default function WorryDetailView() {
                       disabled={addingSuggestions}
                     >
                       Dismiss
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      disabled={
+                        nonEmptySuggestionCount === 0 || addingSuggestions
+                      }
+                      onClick={handleAddAllSuggestions}
+                    >
+                      Add all
                     </Button>
                     <Button
                       size="small"
@@ -1026,7 +1053,7 @@ export default function WorryDetailView() {
                     >
                       {addingSuggestions
                         ? "Adding..."
-                        : `Add Selected (${selectedSuggestionCount})`}
+                        : `Add (${selectedSuggestionCount})`}
                     </Button>
                   </Stack>
                 </Stack>
@@ -1096,7 +1123,12 @@ export default function WorryDetailView() {
                     size="small"
                     label="Pick date"
                     clickable
-                    onClick={() => setSubScheduleMode("custom")}
+                    onClick={() => {
+                      setSubScheduleMode("custom");
+                      if (!subCustomDate && (tomorrowKey || todayKey)) {
+                        setSubCustomDate(tomorrowKey || todayKey);
+                      }
+                    }}
                     color={subScheduleMode === "custom" ? "primary" : "default"}
                     variant={
                       subScheduleMode === "custom" ? "filled" : "outlined"
@@ -1105,18 +1137,14 @@ export default function WorryDetailView() {
                 </Stack>
 
                 {subScheduleMode === "custom" && (
-                  <Box sx={{ maxWidth: 220 }}>
-                    <TextField
-                      type="date"
-                      size="small"
+                  <Box sx={{ maxWidth: 260 }}>
+                    <DatePickerField
                       label="Date"
                       value={subCustomDate}
-                      slotProps={{
-                        inputLabel: { shrink: true },
-                        htmlInput: { min: todayKey },
-                      }}
-                      onChange={(e) => setSubCustomDate(e.target.value)}
-                      fullWidth
+                      minDate={todayKey}
+                      todayDate={todayKey}
+                      disabled={subSubmitting}
+                      onChange={(dateKey) => setSubCustomDate(dateKey)}
                     />
                   </Box>
                 )}
