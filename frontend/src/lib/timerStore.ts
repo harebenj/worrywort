@@ -5,6 +5,14 @@ export interface StoredTimerState {
   durationSeconds: number;
   remainingSeconds: number;
   endAt: number | null;
+  dateKey?: string;
+}
+
+export function getLocalTodayKey(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 const TIMER_STORAGE_KEY = "worrywort_period_timer_v1";
@@ -83,5 +91,6 @@ export function startNewWorryPeriodTimer(durationMinutes: number): void {
     durationSeconds,
     remainingSeconds: durationSeconds,
     endAt: Date.now() + durationSeconds * 1000,
+    dateKey: getLocalTodayKey(),
   });
 }

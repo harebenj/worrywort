@@ -39,6 +39,7 @@ import TimerRoundedIcon from "@mui/icons-material/TimerRounded";
 import { useWorryApp } from "@/components/WorryProvider";
 import { formatCountdownMMSS, formatTime12h } from "@/lib/time";
 import {
+  getLocalTodayKey,
   getTimerServerSnapshot,
   getTimerSnapshot,
   startNewWorryPeriodTimer,
@@ -56,6 +57,7 @@ export default function WorryPeriodView() {
     completedTodayCount,
     settings,
     loading,
+    schedule,
     addWorry,
     toggleWorry,
     editWorry,
@@ -73,11 +75,26 @@ export default function WorryPeriodView() {
     }
   }, [settings.worry_duration_minutes]);
 
-  const storedTimer = React.useSyncExternalStore(
+  const rawStoredTimer = React.useSyncExternalStore(
     subscribeTimerStore,
     getTimerSnapshot,
     getTimerServerSnapshot
   );
+
+  // Reset yesterday's timer automatically when the local day changes
+  const isStaleDayTimer = Boolean(
+    rawStoredTimer &&
+      schedule.todayKey &&
+      rawStoredTimer.dateKey !== schedule.todayKey
+  );
+
+  React.useEffect(() => {
+    if (isStaleDayTimer) {
+      writeTimerState(null);
+    }
+  }, [isStaleDayTimer]);
+
+  const storedTimer = isStaleDayTimer ? null : rawStoredTimer;
 
   const [nowMs, setNowMs] = React.useState<number | null>(null);
   const [editingId, setEditingId] = React.useState<number | null>(null);
@@ -147,6 +164,7 @@ export default function WorryPeriodView() {
       durationSeconds: total,
       remainingSeconds: baseSeconds,
       endAt: now + baseSeconds * 1000,
+      dateKey: schedule.todayKey || getLocalTodayKey(),
     });
   };
 
@@ -156,6 +174,7 @@ export default function WorryPeriodView() {
       durationSeconds: sessionTotalSeconds,
       remainingSeconds,
       endAt: null,
+      dateKey: schedule.todayKey || getLocalTodayKey(),
     });
   };
 
@@ -172,6 +191,7 @@ export default function WorryPeriodView() {
       durationSeconds: sessionTotalSeconds + extra,
       remainingSeconds: extra,
       endAt: now + extra * 1000,
+      dateKey: schedule.todayKey || getLocalTodayKey(),
     });
   };
 
