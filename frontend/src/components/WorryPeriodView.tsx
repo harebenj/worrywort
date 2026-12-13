@@ -254,6 +254,22 @@ export default function WorryPeriodView() {
     }
   };
 
+  const { priorityPendingWorries, inProgressParentWorries } = React.useMemo(() => {
+    const priority: Worry[] = [];
+    const inProgress: Worry[] = [];
+    for (const worry of pendingWorries) {
+      if (worry.sub_worry_counts.total > 0) {
+        inProgress.push(worry);
+      } else {
+        priority.push(worry);
+      }
+    }
+    return {
+      priorityPendingWorries: priority,
+      inProgressParentWorries: inProgress,
+    };
+  }, [pendingWorries]);
+
   const upcomingGroups = React.useMemo(() => {
     const groups = new Map<
       string,
@@ -279,6 +295,7 @@ export default function WorryPeriodView() {
 
   const renderActiveRow = (worry: Worry) => {
     const isBusy = busyId === worry.id;
+    const isInProgressParent = worry.sub_worry_counts.total > 0;
 
     return (
       <Box
@@ -286,15 +303,16 @@ export default function WorryPeriodView() {
         sx={{
           p: 1.5,
           borderRadius: "12px",
-          border: "1px solid #E5CDD3",
-          bgcolor: "#FFFFFF",
+          border: "1px solid",
+          borderColor: isInProgressParent ? "#E3D6DA" : "#E5CDD3",
+          bgcolor: isInProgressParent ? "#F6F0F2" : "#FFFFFF",
           display: "flex",
           alignItems: "flex-start",
           gap: 1,
           transition: "border-color 0.15s ease, background-color 0.15s ease",
           "&:hover": {
             borderColor: "#C58997",
-            bgcolor: "#FFFDFD",
+            bgcolor: isInProgressParent ? "#F1E9EC" : "#FFFDFD",
           },
         }}
       >
@@ -365,13 +383,26 @@ export default function WorryPeriodView() {
             </Typography>
 
             {worry.sub_worry_counts.total > 0 && (
-              <Chip
-                size="small"
-                icon={<AccountTreeRoundedIcon sx={{ fontSize: 13 }} />}
-                label={`${worry.sub_worry_counts.completed}/${worry.sub_worry_counts.total} steps`}
-                variant="outlined"
-                sx={{ height: 20, fontSize: "0.7rem" }}
-              />
+              <>
+                <Chip
+                  size="small"
+                  label="In progress"
+                  sx={{
+                    height: 20,
+                    fontSize: "0.7rem",
+                    bgcolor: "#EADCE0",
+                    color: "#520E20",
+                    fontWeight: 600,
+                  }}
+                />
+                <Chip
+                  size="small"
+                  icon={<AccountTreeRoundedIcon sx={{ fontSize: 13 }} />}
+                  label={`${worry.sub_worry_counts.completed}/${worry.sub_worry_counts.total} steps`}
+                  variant="outlined"
+                  sx={{ height: 20, fontSize: "0.7rem" }}
+                />
+              </>
             )}
           </Stack>
         </Box>
@@ -619,7 +650,24 @@ export default function WorryPeriodView() {
               </Box>
             ) : (
               <Stack spacing={1.25}>
-                {pendingWorries.map((worry) => renderActiveRow(worry))}
+                {priorityPendingWorries.map((worry) => renderActiveRow(worry))}
+
+                {inProgressParentWorries.length > 0 && (
+                  <>
+                    {priorityPendingWorries.length > 0 && (
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ fontWeight: 600, pt: 0.75 }}
+                      >
+                        In progress · broken into sub-worries
+                      </Typography>
+                    )}
+                    {inProgressParentWorries.map((worry) =>
+                      renderActiveRow(worry)
+                    )}
+                  </>
+                )}
               </Stack>
             )}
           </Stack>

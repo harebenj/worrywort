@@ -31,10 +31,15 @@ export default function HomeDashboard() {
     schedule,
   } = useWorryApp();
 
-  const pendingPreview = React.useMemo(
-    () => pendingWorries.slice(0, 4),
-    [pendingWorries]
-  );
+  const pendingPreview = React.useMemo(() => {
+    const priority = pendingWorries.filter(
+      (w) => w.sub_worry_counts.total === 0
+    );
+    const inProgress = pendingWorries.filter(
+      (w) => w.sub_worry_counts.total > 0
+    );
+    return [...priority, ...inProgress].slice(0, 4);
+  }, [pendingWorries]);
 
   return (
     <Stack spacing={2.5}>
@@ -276,6 +281,12 @@ export default function HomeDashboard() {
                       >
                         {worry.content}
                       </Typography>
+                      {worry.sub_worry_counts.total > 0 && (
+                        <Typography variant="caption" color="text.secondary">
+                          In progress · {worry.sub_worry_counts.completed}/
+                          {worry.sub_worry_counts.total} steps
+                        </Typography>
+                      )}
                     </Box>
                   ))}
                   {pendingCount > pendingPreview.length && (
