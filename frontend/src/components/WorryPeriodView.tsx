@@ -876,7 +876,7 @@ export default function WorryPeriodView() {
               );
             }}
           >
-            Complete & Keep Sub-Worries
+            {busyId ? "Completing..." : "Complete"}
           </Button>
         </DialogActions>
       </Dialog>

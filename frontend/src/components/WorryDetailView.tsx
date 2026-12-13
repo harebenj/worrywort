@@ -747,10 +747,13 @@ export default function WorryDetailView() {
                 <TextField
                   label="New sub-worry or smaller step"
                   placeholder="e.g., Text Tanya about job, Book florist call..."
-                  size="small"
+                  multiline
+                  minRows={2}
+                  maxRows={6}
                   fullWidth
                   value={subContent}
                   onChange={(e) => setSubContent(e.target.value)}
+                  sx={{ bgcolor: "#FFFFFF", borderRadius: "16px" }}
                 />
 
                 <Stack
@@ -1010,7 +1013,7 @@ export default function WorryDetailView() {
               });
             }}
           >
-            {busy ? "Completing..." : "Complete & Keep Sub-Worries"}
+            {busy ? "Completing..." : "Complete"}
           </Button>
         </DialogActions>
       </Dialog>
