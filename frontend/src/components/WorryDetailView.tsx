@@ -34,6 +34,7 @@ import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import EventRoundedIcon from "@mui/icons-material/EventRounded";
 import NotesRoundedIcon from "@mui/icons-material/NotesRounded";
+import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
 import SubdirectoryArrowRightRoundedIcon from "@mui/icons-material/SubdirectoryArrowRightRounded";
 import { useWorryApp } from "@/components/WorryProvider";
 import { fetchWorry } from "@/lib/api";
@@ -157,10 +158,14 @@ export default function WorryDetailView() {
 
   const executeToggleMain = async () => {
     if (!worry) return;
+    const wasCompleted = worry.status === "completed";
     setBusy(true);
     try {
       await toggleWorry(worry);
       await loadDetail();
+      if (wasCompleted) {
+        setToast("Moved back to active Worry Period");
+      }
     } finally {
       setBusy(false);
     }
@@ -401,134 +406,153 @@ export default function WorryDetailView() {
       )}
 
       {/* Main Worry Detail Card */}
-      <Card>
+      <Card
+        sx={
+          isCompleted
+            ? {
+                bgcolor: "#F4F8F5",
+                borderColor: "#C7DFCD",
+              }
+            : undefined
+        }
+      >
         <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
           <Stack spacing={2.5}>
-            <Stack
-              direction="row"
-              spacing={1.25}
-              sx={{ alignItems: "flex-start" }}
-            >
-              <Checkbox
-                checked={isCompleted}
-                disabled={busy}
-                onChange={() => void handleToggleMain()}
-                color="primary"
-                slotProps={{
-                  input: {
-                    "aria-label": isCompleted
-                      ? "Mark worry pending"
-                      : "Mark worry completed",
-                  },
-                }}
-                sx={{ mt: -0.5, ml: -1 }}
-              />
-
-              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                {editingTitle ? (
-                  <Stack spacing={1.25}>
-                    <TextField
-                      fullWidth
-                      multiline
-                      minRows={2}
-                      value={titleDraft}
-                      onChange={(e) => setTitleDraft(e.target.value)}
-                      autoFocus
-                    />
-                    <Stack direction="row" spacing={1}>
-                      <Button
-                        size="small"
-                        variant="contained"
-                        startIcon={<CheckRoundedIcon />}
-                        disabled={busy || !titleDraft.trim()}
-                        onClick={() => void handleSaveTitle()}
-                      >
-                        Save
-                      </Button>
-                      <Button
-                        size="small"
-                        color="inherit"
-                        startIcon={<CloseRoundedIcon />}
-                        onClick={() => setEditingTitle(false)}
-                      >
-                        Cancel
-                      </Button>
+            <Stack spacing={1.75}>
+              <Stack
+                direction="row"
+                spacing={1.25}
+                sx={{ alignItems: "flex-start", justifyContent: "space-between" }}
+              >
+                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                  {editingTitle ? (
+                    <Stack spacing={1.25}>
+                      <TextField
+                        fullWidth
+                        multiline
+                        minRows={2}
+                        value={titleDraft}
+                        onChange={(e) => setTitleDraft(e.target.value)}
+                        autoFocus
+                      />
+                      <Stack direction="row" spacing={1}>
+                        <Button
+                          size="small"
+                          variant="contained"
+                          startIcon={<CheckRoundedIcon />}
+                          disabled={busy || !titleDraft.trim()}
+                          onClick={() => void handleSaveTitle()}
+                        >
+                          Save
+                        </Button>
+                        <Button
+                          size="small"
+                          color="inherit"
+                          startIcon={<CloseRoundedIcon />}
+                          onClick={() => setEditingTitle(false)}
+                        >
+                          Cancel
+                        </Button>
+                      </Stack>
                     </Stack>
-                  </Stack>
-                ) : (
-                  <>
+                  ) : (
                     <Typography
                       variant="h5"
                       component="h1"
-                      sx={{
-                        textDecoration: isCompleted ? "line-through" : "none",
-                        color: isCompleted ? "text.secondary" : "text.primary",
-                        wordBreak: "break-word",
-                      }}
+                      color="text.primary"
+                      sx={{ wordBreak: "break-word" }}
                     >
                       {worry.content}
                     </Typography>
+                  )}
+                </Box>
 
-                    <Stack
-                      direction="row"
-                      spacing={1}
-                      useFlexGap
-                      sx={{ mt: 1, flexWrap: "wrap", alignItems: "center" }}
+                {!editingTitle && (
+                  <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
+                    <IconButton
+                      size="small"
+                      aria-label="Edit worry"
+                      onClick={() => {
+                        setTitleDraft(worry.content);
+                        setEditingTitle(true);
+                      }}
                     >
-                      <Chip
-                        size="small"
-                        color={isCompleted ? "success" : "primary"}
-                        variant={isCompleted ? "filled" : "outlined"}
-                        label={isCompleted ? "Completed" : "Pending"}
-                      />
-                      <Chip
-                        size="small"
-                        icon={<EventRoundedIcon />}
-                        label={formatScheduledDateLabel(
-                          worry.scheduled_for,
-                          todayKey
-                        )}
-                        sx={{
-                          bgcolor: isFuture ? "#F6E5E9" : "#FAF6F7",
-                          color: "#520E20",
-                        }}
-                      />
-                    </Stack>
-                  </>
+                      <EditRoundedIcon fontSize="small" />
+                    </IconButton>
+                    <Tooltip
+                      title={
+                        subWorries.length > 0
+                          ? "Worries with sub-worries can’t be deleted — complete them instead"
+                          : "Delete worry"
+                      }
+                    >
+                      <span>
+                        <IconButton
+                          size="small"
+                          color="error"
+                          aria-label="Delete worry"
+                          disabled={subWorries.length > 0}
+                          onClick={() => setConfirmDeleteOpen(true)}
+                        >
+                          <DeleteOutlineRoundedIcon fontSize="small" />
+                        </IconButton>
+                      </span>
+                    </Tooltip>
+                  </Stack>
                 )}
-              </Box>
+              </Stack>
 
               {!editingTitle && (
-                <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
-                  <IconButton
-                    size="small"
-                    aria-label="Edit worry"
-                    onClick={() => {
-                      setTitleDraft(worry.content);
-                      setEditingTitle(true);
-                    }}
-                  >
-                    <EditRoundedIcon fontSize="small" />
-                  </IconButton>
-                  <Tooltip
-                    title={
-                      subWorries.length > 0
-                        ? "Worries with sub-worries can’t be deleted — complete them instead"
-                        : "Delete worry"
-                    }
-                  >
-                    <span>
-                      <IconButton
+                <Stack
+                  direction="row"
+                  spacing={1.25}
+                  useFlexGap
+                  sx={{ flexWrap: "wrap", alignItems: "center" }}
+                >
+                  {isCompleted ? (
+                    <>
+                      <Chip
                         size="small"
-                        color="error"
-                        aria-label="Delete worry"
-                        disabled={subWorries.length > 0}
-                        onClick={() => setConfirmDeleteOpen(true)}
+                        color="success"
+                        icon={<CheckCircleRoundedIcon />}
+                        label={
+                          worry.completed_at
+                            ? `Completed ${new Date(
+                                worry.completed_at
+                              ).toLocaleString([], {
+                                month: "short",
+                                day: "numeric",
+                                hour: "numeric",
+                                minute: "2-digit",
+                              })}`
+                            : "Completed"
+                        }
+                      />
+                      <Button
+                        variant="outlined"
+                        color="primary"
+                        size="small"
+                        disabled={busy}
+                        startIcon={<ReplayRoundedIcon />}
+                        onClick={() => void handleToggleMain()}
+                        sx={{ minHeight: 36 }}
                       >
-                        <DeleteOutlineRoundedIcon fontSize="small" />
-                      </IconButton>
-                    </span>
-                  </Tooltip>
+                        Reworry
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      variant="contained"
+                      color="primary"
+                      size="small"
+                      disabled={busy}
+                      startIcon={<CheckRoundedIcon />}
+                      onClick={() => void handleToggleMain()}
+                      sx={{ minHeight: 36 }}
+                    >
+                      Complete
+                    </Button>
+                  )}
                 </Stack>
               )}
             </Stack>
