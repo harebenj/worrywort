@@ -17,7 +17,6 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
-import Fab from "@mui/material/Fab";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
@@ -25,7 +24,6 @@ import Tabs from "@mui/material/Tabs";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import AccessTimeRoundedIcon from "@mui/icons-material/AccessTimeRounded";
-import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ChecklistRoundedIcon from "@mui/icons-material/ChecklistRounded";
 import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import NotificationsActiveRoundedIcon from "@mui/icons-material/NotificationsActiveRounded";
@@ -80,15 +78,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         ? pathname
         : false;
 
-  const isCaptureRoute = pathname === "/capture";
   const isWorryPeriodRoute = pathname === "/worry-period";
-  const isSettingsRoute = pathname === "/settings";
-  const isWorryDetailRoute = pathname.startsWith("/worries");
-  const hideLogWorryFab =
-    isCaptureRoute ||
-    isWorryPeriodRoute ||
-    isSettingsRoute ||
-    isWorryDetailRoute;
 
   const handleStartWorryPeriod = () => {
     dismissPromptForToday();
@@ -255,26 +245,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </Stack>
       </Container>
-
-      {!hideLogWorryFab && (
-        <Fab
-          color="primary"
-          variant="extended"
-          component={Link}
-          href="/capture"
-          aria-label="I'm having a worry"
-          sx={{
-            position: "fixed",
-            bottom: { xs: 76, md: 28 },
-            right: { xs: 16, md: 32 },
-            px: 2.5,
-            zIndex: 1100,
-          }}
-        >
-          <AddRoundedIcon sx={{ mr: 1 }} />
-          Log Worry
-        </Fab>
-      )}
 
       <Paper
         elevation={8}

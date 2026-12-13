@@ -89,14 +89,6 @@ const theme = createTheme({
         },
       },
     },
-    MuiFab: {
-      styleOverrides: {
-        root: {
-          borderRadius: 18,
-          boxShadow: "0 6px 18px rgba(122, 28, 51, 0.32)",
-        },
-      },
-    },
     MuiChip: {
       styleOverrides: {
         root: {

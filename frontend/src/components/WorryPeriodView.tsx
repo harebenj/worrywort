@@ -605,8 +605,8 @@ export default function WorryPeriodView() {
                   color="text.secondary"
                   sx={{ mb: 2 }}
                 >
-                  When worries come up during the day, use “Log Worry” to
-                  postpone them here.
+                  When worries come up during the day, postpone them from the
+                  Tracker tab so you can review them here.
                 </Typography>
                 <Button
                   component={Link}
