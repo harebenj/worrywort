@@ -98,6 +98,7 @@ class WorryPushService
       end
 
       if should_send
+        Rails.logger.info("WorryPushService: sending Worry Period reminder to user=#{setting.user_id}")
         send_worry_period_reminder(setting.user, setting)
         dispatched += 1
       end

@@ -5,6 +5,7 @@ Rails.application.config.after_initialize do
 
   if scheduler_enabled && !@worry_scheduler_started
     @worry_scheduler_started = true
+    $stdout.sync = true
 
     Thread.new do
       Rails.logger.info("WorryNotificationScheduler started (30s interval)")
