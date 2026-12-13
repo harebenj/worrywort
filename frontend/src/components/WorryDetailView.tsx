@@ -592,7 +592,7 @@ export default function WorryDetailView() {
                     <Tooltip
                       title={
                         subWorries.length > 0
-                          ? "Worries with sub-worries can’t be deleted — complete them instead"
+                          ? "Worries with sub-worries can’t be deleted — resolve them instead"
                           : "Delete worry"
                       }
                     >
@@ -627,7 +627,7 @@ export default function WorryDetailView() {
                         icon={<CheckCircleRoundedIcon />}
                         label={
                           worry.completed_at
-                            ? `Completed ${new Date(
+                            ? `Resolved ${new Date(
                                 worry.completed_at
                               ).toLocaleString([], {
                                 month: "short",
@@ -635,7 +635,7 @@ export default function WorryDetailView() {
                                 hour: "numeric",
                                 minute: "2-digit",
                               })}`
-                            : "Completed"
+                            : "Resolved"
                         }
                       />
                       <Button
@@ -660,7 +660,7 @@ export default function WorryDetailView() {
                       onClick={() => void handleToggleMain()}
                       sx={{ minHeight: 36 }}
                     >
-                      Complete
+                      Resolve Worry
                     </Button>
                   )}
                 </Stack>
@@ -679,11 +679,11 @@ export default function WorryDetailView() {
                     onClick={() => void handleToggleMain()}
                     disabled={busy}
                   >
-                    Mark Complete
+                    Resolve Worry
                   </Button>
                 }
               >
-                All {subWorries.length} sub-worries are complete—ready to close
+                All {subWorries.length} sub-worries are resolved—ready to close
                 this worry?
               </Alert>
             )}
@@ -1174,7 +1174,7 @@ export default function WorryDetailView() {
                         color="primary"
                         slotProps={{
                           input: {
-                            "aria-label": `Mark "${sub.content}" as ${subDone ? "pending" : "completed"}`,
+                            "aria-label": `Mark "${sub.content}" as ${subDone ? "pending" : "resolved"}`,
                           },
                         }}
                       />
@@ -1287,11 +1287,11 @@ export default function WorryDetailView() {
         maxWidth="xs"
         fullWidth
       >
-        <DialogTitle>Complete worry with open sub-worries?</DialogTitle>
+        <DialogTitle>Resolve worry with open sub-worries?</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
             This worry still has {openSubCount} open sub-
-            {openSubCount === 1 ? "worry" : "worries"}. Completing it will keep{" "}
+            {openSubCount === 1 ? "worry" : "worries"}. Resolving it will keep{" "}
             {openSubCount === 1
               ? "that step as a standalone worry"
               : "those steps as standalone worries"}{" "}
@@ -1314,12 +1314,12 @@ export default function WorryDetailView() {
               void executeToggleMain().then(() => {
                 setConfirmCompleteOpen(false);
                 setToast(
-                  "Completed — open sub-worries kept as standalone worries"
+                  "Resolved — open sub-worries kept as standalone worries"
                 );
               });
             }}
           >
-            {busy ? "Completing..." : "Complete"}
+            {busy ? "Resolving..." : "Resolve Worry"}
           </Button>
         </DialogActions>
       </Dialog>

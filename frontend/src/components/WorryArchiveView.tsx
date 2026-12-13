@@ -94,10 +94,10 @@ export default function WorryArchiveView() {
               <HistoryRoundedIcon color="primary" />
               <Box>
                 <Typography variant="h5" component="h1">
-                  Completed Archive
+                  Resolved Archive
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  Worries completed on earlier days. Use + to reworry an item
+                  Worries resolved on earlier days. Use + to reworry an item
                   back into your active Worry Period list.
                 </Typography>
               </Box>
@@ -125,7 +125,7 @@ export default function WorryArchiveView() {
                   No archived worries yet
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  Worries you completed on previous days will automatically move
+                  Worries you resolved on previous days will automatically move
                   here so today’s Worry Period stays focused.
                 </Typography>
               </Box>
@@ -200,7 +200,7 @@ export default function WorryArchiveView() {
                                   color="text.secondary"
                                   sx={{ display: "block", mt: 0.25 }}
                                 >
-                                  Completed{" "}
+                                  Resolved{" "}
                                   {new Date(completedStamp).toLocaleTimeString(
                                     [],
                                     {

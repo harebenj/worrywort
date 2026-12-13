@@ -323,7 +323,7 @@ export default function WorryPeriodView() {
           color="primary"
           slotProps={{
             input: {
-              "aria-label": `Mark "${worry.content}" as completed`,
+              "aria-label": `Mark "${worry.content}" as resolved`,
             },
           }}
           sx={{ mt: -0.5 }}
@@ -746,7 +746,7 @@ export default function WorryPeriodView() {
         </Accordion>
       )}
 
-      {/* Quiet Secondary Section: Completed Today */}
+      {/* Quiet Secondary Section: Resolved Today */}
       {!loading && completedTodayCount > 0 && (
         <Accordion
           defaultExpanded={false}
@@ -773,7 +773,7 @@ export default function WorryPeriodView() {
                 color="text.secondary"
                 sx={{ fontWeight: 600 }}
               >
-                Completed today ({completedTodayCount})
+                Resolved today ({completedTodayCount})
               </Typography>
             </Stack>
           </AccordionSummary>
@@ -838,7 +838,7 @@ export default function WorryPeriodView() {
                       </Typography>
                       {worry.completed_at && (
                         <Typography variant="caption" color="text.secondary">
-                          Completed at{" "}
+                          Resolved at{" "}
                           {new Date(worry.completed_at).toLocaleTimeString([], {
                             hour: "numeric",
                             minute: "2-digit",
@@ -856,7 +856,7 @@ export default function WorryPeriodView() {
                       <span>
                         <IconButton
                           size="small"
-                          aria-label="Delete completed worry"
+                          aria-label="Delete resolved worry"
                           disabled={isBusy || worry.sub_worry_counts.total > 0}
                           onClick={() => void handleDelete(worry.id)}
                           sx={{ color: "text.secondary" }}
@@ -873,7 +873,7 @@ export default function WorryPeriodView() {
         </Accordion>
       )}
 
-      {/* Subtle link to Completed Archive (prior dates) */}
+      {/* Subtle link to Resolved Archive (prior dates) */}
       <Box sx={{ display: "flex", justifyContent: "center", pt: 0.5 }}>
         <Button
           component={Link}
@@ -883,7 +883,7 @@ export default function WorryPeriodView() {
           startIcon={<HistoryRoundedIcon fontSize="small" />}
           sx={{ color: "text.secondary" }}
         >
-          Completed Archive
+          Resolved Archive
         </Button>
       </Box>
 
@@ -931,7 +931,7 @@ export default function WorryPeriodView() {
         maxWidth="xs"
         fullWidth
       >
-        <DialogTitle>Complete worry with open sub-worries?</DialogTitle>
+        <DialogTitle>Resolve worry with open sub-worries?</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
             <strong>“{confirmCompleteWorry?.content}”</strong> still has{" "}
@@ -939,7 +939,7 @@ export default function WorryPeriodView() {
             {confirmCompleteWorry?.sub_worry_counts.pending === 1
               ? "worry"
               : "worries"}
-            . Completing it will keep those steps as standalone worries in your
+            . Resolving it will keep those steps as standalone worries in your
             active list.
           </Typography>
         </DialogContent>
@@ -963,7 +963,7 @@ export default function WorryPeriodView() {
               );
             }}
           >
-            {busyId ? "Completing..." : "Complete"}
+            {busyId ? "Resolving..." : "Resolve Worry"}
           </Button>
         </DialogActions>
       </Dialog>
