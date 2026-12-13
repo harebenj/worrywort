@@ -1079,7 +1079,7 @@ export default function WorryDetailView() {
 
                 <TextField
                   label="New sub-worry or smaller step"
-                  placeholder="e.g., Text Tanya about job, Book florist call..."
+                  placeholder="e.g., Text about job, Book florist call..."
                   multiline
                   minRows={2}
                   maxRows={6}
