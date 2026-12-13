@@ -1,5 +1,6 @@
 import type {
   AdminUser,
+  SubWorrySuggestion,
   User,
   Worry,
   WorrySettings,
@@ -260,4 +261,16 @@ export async function deleteAdminUser(id: number): Promise<void> {
   await requestJson<void>(`/admin/users/${id}`, {
     method: "DELETE",
   });
+}
+
+export async function suggestSubWorries(
+  id: number
+): Promise<SubWorrySuggestion[]> {
+  const data = await requestJson<{ suggestions: SubWorrySuggestion[] }>(
+    `/worries/${id}/suggest_sub_worries`,
+    {
+      method: "POST",
+    }
+  );
+  return data.suggestions;
 }

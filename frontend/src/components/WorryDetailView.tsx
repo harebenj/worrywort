@@ -26,6 +26,7 @@ import Typography from "@mui/material/Typography";
 import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
+import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
@@ -37,13 +38,20 @@ import NotesRoundedIcon from "@mui/icons-material/NotesRounded";
 import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
 import SubdirectoryArrowRightRoundedIcon from "@mui/icons-material/SubdirectoryArrowRightRounded";
 import { useWorryApp } from "@/components/WorryProvider";
-import { fetchWorry } from "@/lib/api";
+import { fetchWorry, suggestSubWorries } from "@/lib/api";
 import {
   formatScheduledDateLabel,
   isScheduledForFuture,
   toLocalDateKey,
 } from "@/lib/time";
-import type { Worry } from "@/lib/types";
+import type { SuggestionTiming, Worry } from "@/lib/types";
+
+interface EditableSuggestion {
+  key: string;
+  selected: boolean;
+  content: string;
+  timing: SuggestionTiming;
+}
 
 export default function WorryDetailView() {
   const params = useParams<{ id: string }>();
@@ -73,6 +81,15 @@ export default function WorryDetailView() {
   const [subCustomDate, setSubCustomDate] = React.useState("");
   const [subSubmitting, setSubSubmitting] = React.useState(false);
   const [subError, setSubError] = React.useState<string | null>(null);
+
+  const [suggestionsLoading, setSuggestionsLoading] = React.useState(false);
+  const [suggestionsError, setSuggestionsError] = React.useState<string | null>(
+    null
+  );
+  const [suggestions, setSuggestions] = React.useState<EditableSuggestion[]>(
+    []
+  );
+  const [addingSuggestions, setAddingSuggestions] = React.useState(false);
 
   const todayKey = schedule.todayKey;
   const tomorrowKey = React.useMemo(() => {
@@ -122,6 +139,8 @@ export default function WorryDetailView() {
         setWorry(loaded);
         setNotesDraft(null);
         setEditingTitle(false);
+        setSuggestions([]);
+        setSuggestionsError(null);
         setLoadError(null);
       })
       .catch((err) => {
@@ -291,6 +310,97 @@ export default function WorryDetailView() {
       await loadDetail();
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSuggestSteps = async () => {
+    if (!worry || suggestionsLoading) return;
+    setSuggestionsLoading(true);
+    setSuggestionsError(null);
+    try {
+      const items = await suggestSubWorries(worry.id);
+      const stamp = Date.now();
+      const mapped: EditableSuggestion[] = items.map((item, idx) => ({
+        key: `${stamp}-${idx}`,
+        selected: true,
+        content: item.content,
+        timing: item.timing,
+      }));
+      setSuggestions(mapped);
+      if (mapped.length === 0) {
+        setSuggestionsError(
+          "No new suggestions right now. Try adding a bit more detail in your notes or add a step manually."
+        );
+      }
+    } catch (err) {
+      setSuggestionsError(
+        err instanceof Error ? err.message : "Could not generate suggestions."
+      );
+    } finally {
+      setSuggestionsLoading(false);
+    }
+  };
+
+  const handleToggleSuggestion = (key: string) => {
+    setSuggestions((prev) =>
+      prev.map((item) =>
+        item.key === key ? { ...item, selected: !item.selected } : item
+      )
+    );
+  };
+
+  const handleUpdateSuggestionContent = (key: string, content: string) => {
+    setSuggestions((prev) =>
+      prev.map((item) => (item.key === key ? { ...item, content } : item))
+    );
+  };
+
+  const handleUpdateSuggestionTiming = (
+    key: string,
+    timing: SuggestionTiming
+  ) => {
+    setSuggestions((prev) =>
+      prev.map((item) => (item.key === key ? { ...item, timing } : item))
+    );
+  };
+
+  const selectedSuggestionCount = suggestions.filter(
+    (s) => s.selected && s.content.trim().length > 0
+  ).length;
+
+  const handleAddSelectedSuggestions = async () => {
+    if (!worry || addingSuggestions) return;
+    const toAdd = suggestions.filter(
+      (s) => s.selected && s.content.trim().length > 0
+    );
+    if (toAdd.length === 0) return;
+
+    setAddingSuggestions(true);
+    setSuggestionsError(null);
+    try {
+      for (const item of toAdd) {
+        await addWorry({
+          content: item.content.trim(),
+          parent_id: worry.id,
+          scheduled_for:
+            item.timing === "next_period" ? tomorrowKey || null : null,
+        });
+      }
+      setSuggestions([]);
+      await loadDetail();
+      setToast(
+        `${toAdd.length} suggested ${
+          toAdd.length === 1 ? "sub-worry" : "sub-worries"
+        } added`
+      );
+    } catch (err) {
+      setSuggestionsError(
+        err instanceof Error
+          ? err.message
+          : "Could not add selected sub-worries."
+      );
+    } finally {
+      setAddingSuggestions(false);
     }
   };
 
@@ -714,18 +824,214 @@ export default function WorryDetailView() {
       <Card>
         <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
           <Stack spacing={2.5}>
-            <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
-              <AccountTreeRoundedIcon color="primary" />
-              <Box>
-                <Typography variant="h6">
-                  Break Down Into Sub-Worries
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Split this worry into smaller actionable steps for now or a
-                  later Worry Period.
-                </Typography>
-              </Box>
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              spacing={1.5}
+              sx={{
+                alignItems: { xs: "flex-start", sm: "center" },
+                justifyContent: "space-between",
+              }}
+            >
+              <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
+                <AccountTreeRoundedIcon color="primary" />
+                <Box>
+                  <Typography variant="h6">
+                    Break Down Into Sub-Worries
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Split this worry into smaller actionable steps for now or a
+                    later Worry Period.
+                  </Typography>
+                </Box>
+              </Stack>
+
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={
+                  suggestionsLoading ? (
+                    <CircularProgress size={16} color="inherit" />
+                  ) : (
+                    <AutoAwesomeRoundedIcon fontSize="small" />
+                  )
+                }
+                onClick={handleSuggestSteps}
+                disabled={suggestionsLoading || addingSuggestions || busy}
+                sx={{ flexShrink: 0, borderRadius: "10px" }}
+              >
+                {suggestionsLoading
+                  ? "Thinking..."
+                  : suggestions.length > 0
+                  ? "Suggest again"
+                  : "Suggest steps"}
+              </Button>
             </Stack>
+
+            {suggestionsError && (
+              <Alert
+                severity="error"
+                onClose={() => setSuggestionsError(null)}
+                sx={{ borderRadius: "12px" }}
+              >
+                {suggestionsError}
+              </Alert>
+            )}
+
+            {suggestions.length > 0 && (
+              <Box
+                sx={{
+                  p: 2,
+                  borderRadius: "12px",
+                  bgcolor: "#FBF5F6",
+                  border: "1px solid #E2C6CC",
+                }}
+              >
+                <Stack spacing={1.5}>
+                  <Box>
+                    <Typography
+                      variant="subtitle2"
+                      sx={{ fontWeight: 700, color: "primary.main" }}
+                    >
+                      Suggested steps
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Review, edit, or adjust timing before adding them to your
+                      list.
+                    </Typography>
+                  </Box>
+
+                  <Stack spacing={1}>
+                    {suggestions.map((item) => (
+                      <Box
+                        key={item.key}
+                        sx={{
+                          p: 1.25,
+                          borderRadius: "10px",
+                          bgcolor: "#FFFFFF",
+                          border: "1px solid",
+                          borderColor: item.selected ? "#DFC4CA" : "#EFE3E6",
+                          opacity: item.selected ? 1 : 0.72,
+                        }}
+                      >
+                        <Stack
+                          direction="row"
+                          spacing={1}
+                          sx={{ alignItems: "flex-start" }}
+                        >
+                          <Checkbox
+                            size="small"
+                            checked={item.selected}
+                            onChange={() => handleToggleSuggestion(item.key)}
+                            disabled={addingSuggestions}
+                            sx={{ p: 0.5, mt: 0.25 }}
+                          />
+                          <Stack spacing={1} sx={{ flex: 1, minWidth: 0 }}>
+                            <TextField
+                              size="small"
+                              fullWidth
+                              multiline
+                              minRows={1}
+                              maxRows={4}
+                              value={item.content}
+                              onChange={(e) =>
+                                handleUpdateSuggestionContent(
+                                  item.key,
+                                  e.target.value
+                                )
+                              }
+                              disabled={addingSuggestions}
+                              sx={{ bgcolor: "#FFFFFF" }}
+                            />
+                            <Stack
+                              direction="row"
+                              spacing={0.75}
+                              sx={{ flexWrap: "wrap", gap: 0.75 }}
+                            >
+                              <Chip
+                                size="small"
+                                label="This Worry Period"
+                                clickable
+                                color={
+                                  item.timing === "this_period"
+                                    ? "primary"
+                                    : "default"
+                                }
+                                variant={
+                                  item.timing === "this_period"
+                                    ? "filled"
+                                    : "outlined"
+                                }
+                                onClick={() =>
+                                  handleUpdateSuggestionTiming(
+                                    item.key,
+                                    "this_period"
+                                  )
+                                }
+                              />
+                              <Chip
+                                size="small"
+                                label="Tomorrow"
+                                clickable
+                                color={
+                                  item.timing === "next_period"
+                                    ? "primary"
+                                    : "default"
+                                }
+                                variant={
+                                  item.timing === "next_period"
+                                    ? "filled"
+                                    : "outlined"
+                                }
+                                onClick={() =>
+                                  handleUpdateSuggestionTiming(
+                                    item.key,
+                                    "next_period"
+                                  )
+                                }
+                              />
+                            </Stack>
+                          </Stack>
+                        </Stack>
+                      </Box>
+                    ))}
+                  </Stack>
+
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ alignItems: "center", justifyContent: "flex-end" }}
+                  >
+                    <Button
+                      size="small"
+                      variant="text"
+                      onClick={() => setSuggestions([])}
+                      disabled={addingSuggestions}
+                    >
+                      Dismiss
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="contained"
+                      disabled={
+                        selectedSuggestionCount === 0 || addingSuggestions
+                      }
+                      onClick={handleAddSelectedSuggestions}
+                      startIcon={
+                        addingSuggestions ? (
+                          <CircularProgress size={14} color="inherit" />
+                        ) : (
+                          <AddRoundedIcon fontSize="small" />
+                        )
+                      }
+                    >
+                      {addingSuggestions
+                        ? "Adding..."
+                        : `Add Selected (${selectedSuggestionCount})`}
+                    </Button>
+                  </Stack>
+                </Stack>
+              </Box>
+            )}
 
             <Box
               component="form"

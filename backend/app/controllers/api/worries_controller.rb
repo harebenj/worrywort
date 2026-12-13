@@ -1,6 +1,6 @@
 module Api
   class WorriesController < ApplicationController
-    before_action :set_worry, only: [ :show, :update, :destroy ]
+    before_action :set_worry, only: [ :show, :update, :destroy, :suggest_sub_worries ]
 
     def index
       worries = current_user.worries.ordered_for_period.includes(:parent, :sub_worries)
@@ -36,6 +36,15 @@ module Api
       else
         render json: { errors: @worry.errors.full_messages }, status: :unprocessable_entity
       end
+    end
+
+    def suggest_sub_worries
+      suggestions = WorryBreakdownService.suggest_for(@worry)
+      render json: { suggestions: suggestions }
+    rescue WorryBreakdownService::MissingApiKeyError => e
+      render json: { errors: [ e.message ] }, status: :service_unavailable
+    rescue WorryBreakdownService::GenerationError => e
+      render json: { errors: [ e.message ] }, status: :bad_gateway
     end
 
     private

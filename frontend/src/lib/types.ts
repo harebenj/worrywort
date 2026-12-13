@@ -9,6 +9,13 @@ export interface AdminUser extends User {
   created_at: string;
 }
 
+export type SuggestionTiming = "this_period" | "next_period";
+
+export interface SubWorrySuggestion {
+  content: string;
+  timing: SuggestionTiming;
+}
+
 export type WorryStatus = "pending" | "completed";
 export type WorryCategory = "actionable" | "non_actionable" | null;
 export type WorryActionType = "checkbox" | "message" | "calendar_event" | null;

@@ -117,4 +117,49 @@ class Api::WorriesControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert response.parsed_body["errors"].present?
   end
+
+  test "suggest_sub_worries returns structured suggestions and enforces ownership" do
+    worry = @user.worries.create!(content: "Prepare for wedding")
+
+    # Other user cannot request suggestions for this worry
+    post "/api/worries/#{worry.id}/suggest_sub_worries",
+      headers: { "Authorization" => "Bearer #{@other_token}" },
+      as: :json
+    assert_response :not_found
+
+    # Missing API key returns 503
+    with_singleton_override(WorryBreakdownService, :api_key, -> { nil }) do
+      post "/api/worries/#{worry.id}/suggest_sub_worries",
+        headers: { "Authorization" => "Bearer #{@token}" },
+        as: :json
+      assert_response :service_unavailable
+      assert response.parsed_body["errors"].present?
+    end
+
+    # Valid suggestion response returns 200
+    fake_suggestions = [
+      { content: "Draft vendor checklist", timing: "this_period" },
+      { content: "Email venue coordinator", timing: "next_period" }
+    ]
+    with_singleton_override(WorryBreakdownService, :suggest_for, ->(_worry) { fake_suggestions }) do
+      post "/api/worries/#{worry.id}/suggest_sub_worries",
+        headers: { "Authorization" => "Bearer #{@token}" },
+        as: :json
+      assert_response :success
+      body = response.parsed_body["suggestions"]
+      assert_equal 2, body.length
+      assert_equal "Draft vendor checklist", body[0]["content"]
+      assert_equal "next_period", body[1]["timing"]
+    end
+  end
+
+  private
+
+  def with_singleton_override(target, method_name, replacement)
+    original = target.method(method_name)
+    target.define_singleton_method(method_name, replacement)
+    yield
+  ensure
+    target.define_singleton_method(method_name, original) if original
+  end
 end

@@ -4,7 +4,11 @@ Rails.application.routes.draw do
   namespace :api do
     resource :session, only: [ :show, :create, :destroy ], controller: "sessions"
     resource :password, only: [ :update ], controller: "passwords"
-    resources :worries, only: [ :index, :show, :create, :update, :destroy ]
+    resources :worries, only: [ :index, :show, :create, :update, :destroy ] do
+      member do
+        post :suggest_sub_worries
+      end
+    end
     resource :settings, only: [ :show, :update ], controller: "settings"
     resources :push_subscriptions, only: [ :index, :create ] do
       collection do
