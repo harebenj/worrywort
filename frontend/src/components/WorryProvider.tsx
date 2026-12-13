@@ -25,18 +25,35 @@ import {
   formatTime12h,
   getWorryScheduleStatus,
   isOnOrAfterLocalDayStart,
+  isScheduledForFuture,
   type WorryScheduleStatus,
 } from "@/lib/time";
-import type { User, Worry, WorrySettings } from "@/lib/types";
+import type { User, Worry, WorrySettings, WorryStatus } from "@/lib/types";
+
+interface CreateWorryInput {
+  content: string;
+  parent_id?: number | null;
+  scheduled_for?: string | null;
+  notes?: string | null;
+}
+
+interface UpdateWorryInput {
+  content?: string;
+  status?: WorryStatus;
+  scheduled_for?: string | null;
+  notes?: string | null;
+}
 
 interface WorryContextValue {
   user: User | null;
   authChecking: boolean;
   worries: Worry[];
   pendingWorries: Worry[];
+  upcomingWorries: Worry[];
   completedTodayWorries: Worry[];
   archivedWorries: Worry[];
   pendingCount: number;
+  upcomingCount: number;
   completedTodayCount: number;
   archivedCount: number;
   settings: WorrySettings;
@@ -49,9 +66,10 @@ interface WorryContextValue {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
-  addWorry: (content: string) => Promise<Worry>;
+  addWorry: (input: string | CreateWorryInput) => Promise<Worry>;
   toggleWorry: (worry: Worry) => Promise<Worry>;
   editWorry: (id: number, content: string) => Promise<Worry>;
+  patchWorry: (id: number, updates: UpdateWorryInput) => Promise<Worry>;
   removeWorry: (id: number) => Promise<void>;
   saveSettings: (updates: {
     worry_time: string;
@@ -179,7 +197,6 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
       .catch((err) => {
         if (!active) return;
         setNow(new Date());
-        // If session token wasn't cleared by 401 handler (e.g., network down), keep error
         if (!getAuthToken()) {
           setUser(null);
         } else {
@@ -210,6 +227,16 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, []);
 
+  // Register PWA service worker and sync existing push subscription when signed in
+  React.useEffect(() => {
+    if (!user) return;
+    registerServiceWorker()
+      .then(() => syncExistingPushSubscription())
+      .catch(() => {
+        // Ignore service worker registration errors in unsupported contexts
+      });
+  }, [user]);
+
   const login = React.useCallback(
     async (email: string, password: string) => {
       const result = await loginSession(email, password);
@@ -233,16 +260,6 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
     },
     [loadData]
   );
-
-  // Register PWA service worker and sync existing push subscription when signed in
-  React.useEffect(() => {
-    if (!user) return;
-    registerServiceWorker()
-      .then(() => syncExistingPushSubscription())
-      .catch(() => {
-        // Ignore service worker registration errors in unsupported contexts
-      });
-  }, [user]);
 
   const logout = React.useCallback(async () => {
     try {
@@ -271,10 +288,27 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
     [settings.worry_time, settings.worry_duration_minutes, now]
   );
 
-  const pendingWorries = React.useMemo(
-    () => worries.filter((w) => w.status === "pending"),
-    [worries]
-  );
+  const { pendingWorries, upcomingWorries } = React.useMemo(() => {
+    const due: Worry[] = [];
+    const upcoming: Worry[] = [];
+    for (const worry of worries) {
+      if (worry.status !== "pending") continue;
+      if (isScheduledForFuture(worry.scheduled_for, schedule.todayKey)) {
+        upcoming.push(worry);
+      } else {
+        due.push(worry);
+      }
+    }
+    upcoming.sort((a, b) => {
+      const da = a.scheduled_for ?? "";
+      const db = b.scheduled_for ?? "";
+      if (da !== db) return da.localeCompare(db);
+      return (
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+    });
+    return { pendingWorries: due, upcomingWorries: upcoming };
+  }, [worries, schedule.todayKey]);
 
   const { completedTodayWorries, archivedWorries } = React.useMemo(() => {
     const completed = worries
@@ -310,6 +344,7 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
   }, [worries, now]);
 
   const pendingCount = pendingWorries.length;
+  const upcomingCount = upcomingWorries.length;
   const completedTodayCount = completedTodayWorries.length;
   const archivedCount = archivedWorries.length;
 
@@ -364,41 +399,48 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
     }
   }, [schedule.todayKey]);
 
-  const addWorry = React.useCallback(async (content: string) => {
-    const created = await createWorry(content);
-    setWorries((prev) => [created, ...prev]);
-    return created;
-  }, []);
+  const addWorry = React.useCallback(
+    async (input: string | CreateWorryInput) => {
+      const payload = typeof input === "string" ? { content: input } : input;
+      const created = await createWorry(payload);
+      await refresh();
+      return created;
+    },
+    [refresh]
+  );
 
-  const toggleWorry = React.useCallback(async (worry: Worry) => {
-    const nextStatus = worry.status === "pending" ? "completed" : "pending";
-    const updated = await updateWorry(worry.id, { status: nextStatus });
-    setWorries((prev) => {
-      const next = prev.map((item) => (item.id === worry.id ? updated : item));
-      return next.sort((a, b) => {
-        if (a.status !== b.status) {
-          return a.status === "pending" ? -1 : 1;
-        }
-        return (
-          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        );
-      });
-    });
-    return updated;
-  }, []);
+  const patchWorry = React.useCallback(
+    async (id: number, updates: UpdateWorryInput) => {
+      const updated = await updateWorry(id, updates);
+      await refresh();
+      return updated;
+    },
+    [refresh]
+  );
 
-  const editWorry = React.useCallback(async (id: number, content: string) => {
-    const updated = await updateWorry(id, { content });
-    setWorries((prev) =>
-      prev.map((item) => (item.id === id ? updated : item))
-    );
-    return updated;
-  }, []);
+  const toggleWorry = React.useCallback(
+    async (worry: Worry) => {
+      const nextStatus: WorryStatus =
+        worry.status === "pending" ? "completed" : "pending";
+      return patchWorry(worry.id, { status: nextStatus });
+    },
+    [patchWorry]
+  );
 
-  const removeWorry = React.useCallback(async (id: number) => {
-    await deleteWorry(id);
-    setWorries((prev) => prev.filter((item) => item.id !== id));
-  }, []);
+  const editWorry = React.useCallback(
+    async (id: number, content: string) => {
+      return patchWorry(id, { content });
+    },
+    [patchWorry]
+  );
+
+  const removeWorry = React.useCallback(
+    async (id: number) => {
+      await deleteWorry(id);
+      await refresh();
+    },
+    [refresh]
+  );
 
   const saveSettings = React.useCallback(
     async (updates: {
@@ -420,9 +462,11 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
       authChecking,
       worries,
       pendingWorries,
+      upcomingWorries,
       completedTodayWorries,
       archivedWorries,
       pendingCount,
+      upcomingCount,
       completedTodayCount,
       archivedCount,
       settings,
@@ -438,6 +482,7 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
       addWorry,
       toggleWorry,
       editWorry,
+      patchWorry,
       removeWorry,
       saveSettings,
     }),
@@ -446,9 +491,11 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
       authChecking,
       worries,
       pendingWorries,
+      upcomingWorries,
       completedTodayWorries,
       archivedWorries,
       pendingCount,
+      upcomingCount,
       completedTodayCount,
       archivedCount,
       settings,
@@ -464,6 +511,7 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
       addWorry,
       toggleWorry,
       editWorry,
+      patchWorry,
       removeWorry,
       saveSettings,
     ]

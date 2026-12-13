@@ -235,14 +235,37 @@ export default function HomeDashboard() {
                   {pendingPreview.map((worry) => (
                     <Box
                       key={worry.id}
+                      component={Link}
+                      href={`/worries/${worry.id}`}
                       sx={{
                         px: 1.75,
                         py: 1.1,
                         borderRadius: "12px",
                         bgcolor: "#FAF6F7",
                         border: "1px solid #EFE3E6",
+                        textDecoration: "none",
+                        color: "inherit",
+                        display: "block",
+                        "&:hover": {
+                          borderColor: "#C58997",
+                        },
                       }}
                     >
+                      {worry.parent && (
+                        <Typography
+                          variant="caption"
+                          color="primary.main"
+                          sx={{
+                            display: "block",
+                            fontWeight: 600,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          ↳ {worry.parent.content}
+                        </Typography>
+                      )}
                       <Typography
                         variant="body2"
                         sx={{

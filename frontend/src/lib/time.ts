@@ -114,3 +114,76 @@ export function formatArchiveDayHeading(
         : "numeric",
   });
 }
+
+export function toLocalDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+export function parseDateKey(dateKey: string): Date | null {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  if (!year || !month || !day) return null;
+  return new Date(year, month - 1, day, 12, 0, 0, 0);
+}
+
+export function getNextWorryPeriodDateKey(
+  worryTime: string,
+  now: Date | null
+): string {
+  const ref = now ?? new Date();
+  const [hours, minutes] = worryTime.split(":").map(Number);
+  const startToday = new Date(ref);
+  startToday.setHours(
+    Number.isNaN(hours) ? 18 : hours,
+    Number.isNaN(minutes) ? 0 : minutes,
+    0,
+    0
+  );
+
+  const target = new Date(ref);
+  if (ref >= startToday) {
+    target.setDate(target.getDate() + 1);
+  }
+  return toLocalDateKey(target);
+}
+
+export function isScheduledForFuture(
+  scheduledFor: string | null | undefined,
+  todayKey: string
+): boolean {
+  if (!scheduledFor || !todayKey) return false;
+  return scheduledFor > todayKey;
+}
+
+export function formatScheduledDateLabel(
+  scheduledFor: string | null | undefined,
+  todayKey: string
+): string {
+  if (!scheduledFor) return "Current Worry Period";
+  if (todayKey && scheduledFor <= todayKey) return "Today’s Worry Period";
+
+  if (todayKey) {
+    const todayDate = parseDateKey(todayKey);
+    if (todayDate) {
+      const tomorrowDate = new Date(todayDate);
+      tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+      const tomorrowKey = toLocalDateKey(tomorrowDate);
+      const parsed = parseDateKey(scheduledFor);
+      if (parsed) {
+        const shortDate = parsed.toLocaleDateString([], {
+          month: "short",
+          day: "numeric",
+        });
+        if (scheduledFor === tomorrowKey) {
+          return `Tomorrow · ${shortDate}`;
+        }
+        return parsed.toLocaleDateString([], {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+        });
+      }
+    }
+  }
+
+  return scheduledFor;
+}

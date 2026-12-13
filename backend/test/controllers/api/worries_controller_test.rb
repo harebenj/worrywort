@@ -21,41 +21,68 @@ class Api::WorriesControllerTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
-  test "creates, lists, updates, and deletes worries scoped to user" do
+  test "creates, lists, shows, updates, and deletes worries with sub-worries" do
     post "/api/worries",
-      params: { worry: { content: "Worried about Tuesday meeting" } },
+      params: { worry: { content: "I won't be ready for my wedding", notes: "Focus on one vendor per week" } },
       headers: { "Authorization" => "Bearer #{@token}" },
       as: :json
     assert_response :created
-    created = response.parsed_body["worry"]
-    assert_equal "Worried about Tuesday meeting", created["content"]
-    assert_equal "pending", created["status"]
+    parent = response.parsed_body["worry"]
+    assert_equal "I won't be ready for my wedding", parent["content"]
+    assert_equal "Focus on one vendor per week", parent["notes"]
+    assert_equal "pending", parent["status"]
+
+    post "/api/worries",
+      params: {
+        worry: {
+          content: "Email photographer about timeline",
+          parent_id: parent["id"],
+          scheduled_for: "2026-12-14"
+        }
+      },
+      headers: { "Authorization" => "Bearer #{@token}" },
+      as: :json
+    assert_response :created
+    child = response.parsed_body["worry"]
+    assert_equal parent["id"], child["parent_id"]
+    assert_equal "2026-12-14", child["scheduled_for"]
+    assert_equal parent["content"], child["parent"]["content"]
+
+    # Show returns parent with sub_worries
+    get "/api/worries/#{parent['id']}",
+      headers: { "Authorization" => "Bearer #{@token}" },
+      as: :json
+    assert_response :success
+    detail = response.parsed_body["worry"]
+    assert_equal 1, detail["sub_worries"].length
+    assert_equal child["id"], detail["sub_worries"].first["id"]
+    assert_equal 1, detail["sub_worry_counts"]["total"]
+    assert_equal 1, detail["sub_worry_counts"]["pending"]
 
     # Other user cannot see or modify this worry
     get "/api/worries", headers: { "Authorization" => "Bearer #{@other_token}" }, as: :json
     assert_response :success
     assert_equal 0, response.parsed_body["worries"].length
 
-    patch "/api/worries/#{created['id']}",
+    get "/api/worries/#{parent['id']}", headers: { "Authorization" => "Bearer #{@other_token}" }, as: :json
+    assert_response :not_found
+
+    patch "/api/worries/#{parent['id']}",
       params: { worry: { status: "completed" } },
       headers: { "Authorization" => "Bearer #{@other_token}" },
       as: :json
     assert_response :not_found
 
-    get "/api/worries", headers: { "Authorization" => "Bearer #{@token}" }, as: :json
-    assert_response :success
-    assert_equal 1, response.parsed_body["worries"].length
-
-    patch "/api/worries/#{created['id']}",
+    patch "/api/worries/#{child['id']}",
       params: { worry: { status: "completed" } },
       headers: { "Authorization" => "Bearer #{@token}" },
       as: :json
     assert_response :success
-    updated = response.parsed_body["worry"]
-    assert_equal "completed", updated["status"]
-    assert_not_nil updated["completed_at"]
+    updated_child = response.parsed_body["worry"]
+    assert_equal "completed", updated_child["status"]
+    assert_not_nil updated_child["completed_at"]
 
-    delete "/api/worries/#{created['id']}",
+    delete "/api/worries/#{parent['id']}",
       headers: { "Authorization" => "Bearer #{@token}" },
       as: :json
     assert_response :no_content

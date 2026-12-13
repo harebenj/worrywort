@@ -1,3 +1,4 @@
+import * as React from "react";
 import type { Metadata, Viewport } from "next";
 import { Roboto } from "next/font/google";
 import AppShell from "@/components/AppShell";
@@ -36,7 +37,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <ThemeRegistry>
           <WorryProvider>
-            <AppShell>{children}</AppShell>
+            <React.Suspense fallback={null}>
+              <AppShell>{children}</AppShell>
+            </React.Suspense>
           </WorryProvider>
         </ThemeRegistry>
       </body>

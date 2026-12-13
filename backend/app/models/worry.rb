@@ -1,17 +1,32 @@
 class Worry < ApplicationRecord
   STATUSES = %w[pending completed].freeze
   CATEGORIES = %w[actionable non_actionable].freeze
+  ACTION_TYPES = %w[checkbox message calendar_event].freeze
 
   belongs_to :user
+  belongs_to :parent, class_name: "Worry", optional: true
+  has_many :sub_worries,
+           -> { ordered_for_period },
+           class_name: "Worry",
+           foreign_key: :parent_id,
+           inverse_of: :parent,
+           dependent: :destroy
 
   validates :content, presence: true, length: { maximum: 2000 }
+  validates :notes, length: { maximum: 10000 }, allow_nil: true
   validates :status, inclusion: { in: STATUSES }
   validates :category, inclusion: { in: CATEGORIES }, allow_nil: true
+  validates :action_type, inclusion: { in: ACTION_TYPES }, allow_nil: true
+  validate :valid_parent_relationship
 
   before_save :sync_completed_at
 
   scope :ordered_for_period, -> {
     order(Arel.sql("CASE WHEN status = 'pending' THEN 0 ELSE 1 END, created_at DESC"))
+  }
+
+  scope :due_on_or_before, ->(date) {
+    where(scheduled_for: nil).or(where(scheduled_for: ..date))
   }
 
   private
@@ -21,6 +36,36 @@ class Worry < ApplicationRecord
       self.completed_at ||= Time.current
     else
       self.completed_at = nil
+    end
+  end
+
+  def valid_parent_relationship
+    return if parent_id.blank?
+
+    if parent.nil?
+      errors.add(:parent_id, "must reference an existing worry")
+      return
+    end
+
+    if parent.user_id != user_id
+      errors.add(:parent_id, "must belong to the same user")
+    end
+
+    if id.present? && parent_id == id
+      errors.add(:parent_id, "cannot reference itself")
+      return
+    end
+
+    # Guard against circular parent chains
+    seen = Set.new([ id ].compact)
+    cursor = parent
+    while cursor
+      if seen.include?(cursor.id)
+        errors.add(:parent_id, "cannot create a circular relationship")
+        break
+      end
+      seen.add(cursor.id)
+      cursor = cursor.parent
     end
   end
 end

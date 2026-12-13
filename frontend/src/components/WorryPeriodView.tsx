@@ -23,21 +23,26 @@ import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import CheckCircleOutlineRoundedIcon from "@mui/icons-material/CheckCircleOutlineRounded";
-import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
-import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
-import EditRoundedIcon from "@mui/icons-material/EditRounded";
+import EventRoundedIcon from "@mui/icons-material/EventRounded";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
 import PauseRoundedIcon from "@mui/icons-material/PauseRounded";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
 import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
+import SubdirectoryArrowRightRoundedIcon from "@mui/icons-material/SubdirectoryArrowRightRounded";
 import TimerRoundedIcon from "@mui/icons-material/TimerRounded";
 import { useWorryApp } from "@/components/WorryProvider";
-import { formatCountdownMMSS, formatTime12h } from "@/lib/time";
+import {
+  formatCountdownMMSS,
+  formatScheduledDateLabel,
+  formatTime12h,
+} from "@/lib/time";
 import {
   getLocalTodayKey,
   getTimerServerSnapshot,
@@ -52,15 +57,16 @@ import type { Worry } from "@/lib/types";
 export default function WorryPeriodView() {
   const {
     pendingWorries,
+    upcomingWorries,
     completedTodayWorries,
     pendingCount,
+    upcomingCount,
     completedTodayCount,
     settings,
     loading,
     schedule,
     addWorry,
     toggleWorry,
-    editWorry,
     removeWorry,
   } = useWorryApp();
 
@@ -97,8 +103,6 @@ export default function WorryPeriodView() {
   const storedTimer = isStaleDayTimer ? null : rawStoredTimer;
 
   const [nowMs, setNowMs] = React.useState<number | null>(null);
-  const [editingId, setEditingId] = React.useState<number | null>(null);
-  const [editingText, setEditingText] = React.useState("");
   const [busyId, setBusyId] = React.useState<number | null>(null);
 
   const [quickAddOpen, setQuickAddOpen] = React.useState(false);
@@ -216,24 +220,6 @@ export default function WorryPeriodView() {
     }
   };
 
-  const startEditing = (worry: Worry) => {
-    setEditingId(worry.id);
-    setEditingText(worry.content);
-  };
-
-  const saveEdit = async (id: number) => {
-    const trimmed = editingText.trim();
-    if (!trimmed) return;
-    setBusyId(id);
-    try {
-      await editWorry(id, trimmed);
-      setEditingId(null);
-      setEditingText("");
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   const handleDelete = async (id: number) => {
     setBusyId(id);
     try {
@@ -255,6 +241,135 @@ export default function WorryPeriodView() {
     } finally {
       setQuickAddBusy(false);
     }
+  };
+
+  const renderActiveRow = (worry: Worry, showScheduledChip = false) => {
+    const isBusy = busyId === worry.id;
+
+    return (
+      <Box
+        key={worry.id}
+        sx={{
+          p: 1.5,
+          borderRadius: "12px",
+          border: "1px solid #E5CDD3",
+          bgcolor: "#FFFFFF",
+          display: "flex",
+          alignItems: "flex-start",
+          gap: 1,
+          transition: "border-color 0.15s ease, background-color 0.15s ease",
+          "&:hover": {
+            borderColor: "#C58997",
+            bgcolor: "#FFFDFD",
+          },
+        }}
+      >
+        <Checkbox
+          checked={false}
+          disabled={isBusy}
+          onChange={() => void handleToggle(worry)}
+          color="primary"
+          slotProps={{
+            input: {
+              "aria-label": `Mark "${worry.content}" as completed`,
+            },
+          }}
+          sx={{ mt: -0.5 }}
+        />
+
+        <Box
+          component={Link}
+          href={`/worries/${worry.id}`}
+          sx={{
+            flexGrow: 1,
+            minWidth: 0,
+            pt: 0.25,
+            textDecoration: "none",
+            color: "inherit",
+            display: "block",
+          }}
+        >
+          {worry.parent && (
+            <Stack
+              direction="row"
+              spacing={0.5}
+              sx={{ alignItems: "center", mb: 0.35, color: "primary.main" }}
+            >
+              <SubdirectoryArrowRightRoundedIcon sx={{ fontSize: 15 }} />
+              <Typography
+                variant="caption"
+                sx={{
+                  fontWeight: 600,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                From: {worry.parent.content}
+              </Typography>
+            </Stack>
+          )}
+
+          <Typography variant="body1" sx={{ wordBreak: "break-word" }}>
+            {worry.content}
+          </Typography>
+
+          <Stack
+            direction="row"
+            spacing={1}
+            useFlexGap
+            sx={{ mt: 0.6, flexWrap: "wrap", alignItems: "center" }}
+          >
+            <Typography variant="caption" color="text.secondary">
+              Added{" "}
+              {new Date(worry.created_at).toLocaleString([], {
+                month: "short",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              })}
+            </Typography>
+
+            {worry.sub_worry_counts.total > 0 && (
+              <Chip
+                size="small"
+                icon={<AccountTreeRoundedIcon sx={{ fontSize: 13 }} />}
+                label={`${worry.sub_worry_counts.completed}/${worry.sub_worry_counts.total} steps`}
+                variant="outlined"
+                sx={{ height: 20, fontSize: "0.7rem" }}
+              />
+            )}
+
+            {showScheduledChip && worry.scheduled_for && (
+              <Chip
+                size="small"
+                icon={<EventRoundedIcon sx={{ fontSize: 13 }} />}
+                label={formatScheduledDateLabel(
+                  worry.scheduled_for,
+                  schedule.todayKey
+                )}
+                sx={{
+                  height: 20,
+                  fontSize: "0.7rem",
+                  bgcolor: "#F6E5E9",
+                  color: "#520E20",
+                }}
+              />
+            )}
+          </Stack>
+        </Box>
+
+        <IconButton
+          component={Link}
+          href={`/worries/${worry.id}`}
+          size="small"
+          aria-label={`Open details for "${worry.content}"`}
+          sx={{ color: "text.secondary", alignSelf: "center" }}
+        >
+          <ChevronRightRoundedIcon fontSize="small" />
+        </IconButton>
+      </Box>
+    );
   };
 
   return (
@@ -429,7 +544,8 @@ export default function WorryPeriodView() {
                   />
                 </Stack>
                 <Typography variant="body2" color="text.secondary">
-                  Check off items as you problem-solve, plan, or let them go.
+                  Check off simple items, or tap a worry to break it down and
+                  schedule steps.
                 </Typography>
               </Box>
 
@@ -486,118 +602,51 @@ export default function WorryPeriodView() {
               </Box>
             ) : (
               <Stack spacing={1.25}>
-                {pendingWorries.map((worry) => {
-                  const isEditing = editingId === worry.id;
-                  const isBusy = busyId === worry.id;
-
-                  return (
-                    <Box
-                      key={worry.id}
-                      sx={{
-                        p: 1.5,
-                        borderRadius: "12px",
-                        border: "1px solid #E5CDD3",
-                        bgcolor: "#FFFFFF",
-                        display: "flex",
-                        alignItems: "flex-start",
-                        gap: 1,
-                      }}
-                    >
-                      <Checkbox
-                        checked={false}
-                        disabled={isBusy}
-                        onChange={() => void handleToggle(worry)}
-                        color="primary"
-                        slotProps={{
-                          input: {
-                            "aria-label": `Mark "${worry.content}" as completed`,
-                          },
-                        }}
-                        sx={{ mt: -0.5 }}
-                      />
-
-                      <Box sx={{ flexGrow: 1, minWidth: 0, pt: 0.25 }}>
-                        {isEditing ? (
-                          <Stack spacing={1}>
-                            <TextField
-                              fullWidth
-                              multiline
-                              minRows={2}
-                              size="small"
-                              value={editingText}
-                              onChange={(e) => setEditingText(e.target.value)}
-                              autoFocus
-                            />
-                            <Stack direction="row" spacing={1}>
-                              <Button
-                                size="small"
-                                variant="contained"
-                                startIcon={<CheckRoundedIcon />}
-                                disabled={isBusy || !editingText.trim()}
-                                onClick={() => void saveEdit(worry.id)}
-                              >
-                                Save
-                              </Button>
-                              <Button
-                                size="small"
-                                color="inherit"
-                                startIcon={<CloseRoundedIcon />}
-                                onClick={() => setEditingId(null)}
-                              >
-                                Cancel
-                              </Button>
-                            </Stack>
-                          </Stack>
-                        ) : (
-                          <>
-                            <Typography
-                              variant="body1"
-                              sx={{ wordBreak: "break-word" }}
-                            >
-                              {worry.content}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              Added{" "}
-                              {new Date(worry.created_at).toLocaleString([], {
-                                month: "short",
-                                day: "numeric",
-                                hour: "numeric",
-                                minute: "2-digit",
-                              })}
-                            </Typography>
-                          </>
-                        )}
-                      </Box>
-
-                      {!isEditing && (
-                        <Stack direction="row" spacing={0.25}>
-                          <IconButton
-                            size="small"
-                            aria-label="Edit worry"
-                            disabled={isBusy}
-                            onClick={() => startEditing(worry)}
-                          >
-                            <EditRoundedIcon fontSize="small" />
-                          </IconButton>
-                          <IconButton
-                            size="small"
-                            aria-label="Delete worry"
-                            disabled={isBusy}
-                            onClick={() => void handleDelete(worry.id)}
-                            color="error"
-                          >
-                            <DeleteOutlineRoundedIcon fontSize="small" />
-                          </IconButton>
-                        </Stack>
-                      )}
-                    </Box>
-                  );
-                })}
+                {pendingWorries.map((worry) => renderActiveRow(worry))}
               </Stack>
             )}
           </Stack>
         </CardContent>
       </Card>
+
+      {/* Quiet Secondary Section: Scheduled for Upcoming Worry Periods */}
+      {!loading && upcomingCount > 0 && (
+        <Accordion
+          defaultExpanded={false}
+          disableGutters
+          elevation={0}
+          sx={{
+            bgcolor: "#F5EFF1",
+            border: "1px solid #EAE0E3",
+            borderRadius: "16px !important",
+            "&::before": { display: "none" },
+          }}
+        >
+          <AccordionSummary
+            expandIcon={<ExpandMoreRoundedIcon sx={{ color: "text.secondary" }} />}
+            sx={{ px: 2.5, py: 0.5 }}
+          >
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <EventRoundedIcon
+                fontSize="small"
+                sx={{ color: "text.secondary" }}
+              />
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ fontWeight: 600 }}
+              >
+                Scheduled for upcoming periods ({upcomingCount})
+              </Typography>
+            </Stack>
+          </AccordionSummary>
+          <AccordionDetails sx={{ px: 2.5, pt: 0, pb: 2 }}>
+            <Stack spacing={1}>
+              {upcomingWorries.map((worry) => renderActiveRow(worry, true))}
+            </Stack>
+          </AccordionDetails>
+        </Accordion>
+      )}
 
       {/* Quiet Secondary Section: Completed Today */}
       {!loading && completedTodayCount > 0 && (
@@ -660,7 +709,25 @@ export default function WorryPeriodView() {
                         },
                       }}
                     />
-                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                    <Box
+                      component={Link}
+                      href={`/worries/${worry.id}`}
+                      sx={{
+                        flexGrow: 1,
+                        minWidth: 0,
+                        textDecoration: "none",
+                        color: "inherit",
+                      }}
+                    >
+                      {worry.parent && (
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ display: "block" }}
+                        >
+                          ↳ From: {worry.parent.content}
+                        </Typography>
+                      )}
                       <Typography
                         variant="body2"
                         color="text.secondary"

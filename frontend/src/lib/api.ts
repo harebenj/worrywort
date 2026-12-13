@@ -142,17 +142,33 @@ export async function fetchWorries(): Promise<Worry[]> {
   return data.worries;
 }
 
-export async function createWorry(content: string): Promise<Worry> {
+export async function fetchWorry(id: number): Promise<Worry> {
+  const data = await requestJson<{ worry: Worry }>(`/worries/${id}`);
+  return data.worry;
+}
+
+export async function createWorry(payload: {
+  content: string;
+  parent_id?: number | null;
+  scheduled_for?: string | null;
+  notes?: string | null;
+}): Promise<Worry> {
   const data = await requestJson<{ worry: Worry }>("/worries", {
     method: "POST",
-    body: JSON.stringify({ worry: { content } }),
+    body: JSON.stringify({ worry: payload }),
   });
   return data.worry;
 }
 
 export async function updateWorry(
   id: number,
-  updates: { content?: string; status?: WorryStatus }
+  updates: {
+    content?: string;
+    status?: WorryStatus;
+    scheduled_for?: string | null;
+    notes?: string | null;
+    parent_id?: number | null;
+  }
 ): Promise<Worry> {
   const data = await requestJson<{ worry: Worry }>(`/worries/${id}`, {
     method: "PATCH",

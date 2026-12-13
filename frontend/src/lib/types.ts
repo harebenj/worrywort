@@ -11,15 +11,35 @@ export interface AdminUser extends User {
 
 export type WorryStatus = "pending" | "completed";
 export type WorryCategory = "actionable" | "non_actionable" | null;
+export type WorryActionType = "checkbox" | "message" | "calendar_event" | null;
+
+export interface WorryParentSummary {
+  id: number;
+  content: string;
+  status: WorryStatus;
+}
+
+export interface SubWorryCounts {
+  total: number;
+  completed: number;
+  pending: number;
+}
 
 export interface Worry {
   id: number;
   content: string;
   status: WorryStatus;
   category: WorryCategory;
+  parent_id: number | null;
+  scheduled_for: string | null;
+  notes: string | null;
+  action_type: WorryActionType;
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+  parent: WorryParentSummary | null;
+  sub_worry_counts: SubWorryCounts;
+  sub_worries?: Worry[];
 }
 
 export interface WorrySettings {

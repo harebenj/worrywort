@@ -60,7 +60,8 @@ class WorryPushService
   end
 
   def self.send_worry_period_reminder(user, setting)
-    pending_count = user.worries.where(status: "pending").count
+    local_today = Time.current.in_time_zone(setting.time_zone_object).to_date
+    pending_count = user.worries.where(status: "pending").due_on_or_before(local_today).count
     count_label = if pending_count.zero?
       "You have 0 worries waiting."
     elsif pending_count == 1

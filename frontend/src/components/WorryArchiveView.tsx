@@ -176,6 +176,15 @@ export default function WorryArchiveView() {
                               }}
                             >
                               <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                                {worry.parent && (
+                                  <Typography
+                                    variant="caption"
+                                    color="primary.main"
+                                    sx={{ display: "block", fontWeight: 600 }}
+                                  >
+                                    ↳ From: {worry.parent.content}
+                                  </Typography>
+                                )}
                                 <Typography
                                   variant="body1"
                                   color="text.primary"

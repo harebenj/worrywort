@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_131600) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_130600) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -55,8 +55,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_131600) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.bigint "parent_id"
+    t.date "scheduled_for"
+    t.text "notes"
+    t.string "action_type"
     t.index ["created_at"], name: "index_worries_on_created_at"
+    t.index ["parent_id"], name: "index_worries_on_parent_id"
     t.index ["status"], name: "index_worries_on_status"
+    t.index ["user_id", "scheduled_for"], name: "index_worries_on_user_id_and_scheduled_for"
     t.index ["user_id"], name: "index_worries_on_user_id"
   end
 
@@ -75,5 +81,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_131600) do
   add_foreign_key "push_subscriptions", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "worries", "users"
+  add_foreign_key "worries", "worries", column: "parent_id", on_delete: :cascade
   add_foreign_key "worry_settings", "users"
 end

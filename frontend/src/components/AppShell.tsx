@@ -73,17 +73,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return <LoginView />;
   }
 
-  const currentTab = pathname.startsWith("/worry-period")
-    ? "/worry-period"
-    : NAV_ROUTES.includes(pathname as (typeof NAV_ROUTES)[number])
-      ? pathname
-      : false;
+  const currentTab =
+    pathname.startsWith("/worry-period") || pathname.startsWith("/worries")
+      ? "/worry-period"
+      : NAV_ROUTES.includes(pathname as (typeof NAV_ROUTES)[number])
+        ? pathname
+        : false;
 
   const isCaptureRoute = pathname === "/capture";
   const isWorryPeriodRoute = pathname === "/worry-period";
   const isSettingsRoute = pathname === "/settings";
+  const isWorryDetailRoute = pathname.startsWith("/worries");
   const hideLogWorryFab =
-    isCaptureRoute || isWorryPeriodRoute || isSettingsRoute;
+    isCaptureRoute ||
+    isWorryPeriodRoute ||
+    isSettingsRoute ||
+    isWorryDetailRoute;
 
   const handleStartWorryPeriod = () => {
     dismissPromptForToday();
