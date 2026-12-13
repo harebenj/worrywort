@@ -237,58 +237,92 @@ export default function HomeDashboard() {
                 </Box>
               ) : (
                 <Stack spacing={1}>
-                  {pendingPreview.map((worry) => (
-                    <Box
-                      key={worry.id}
-                      component={Link}
-                      href={`/worries/${worry.id}`}
-                      sx={{
-                        px: 1.75,
-                        py: 1.1,
-                        borderRadius: "12px",
-                        bgcolor: "#FAF6F7",
-                        border: "1px solid #EFE3E6",
-                        textDecoration: "none",
-                        color: "inherit",
-                        display: "block",
-                        "&:hover": {
-                          borderColor: "#C58997",
-                        },
-                      }}
-                    >
-                      {worry.parent && (
+                  {pendingPreview.map((worry) => {
+                    const isInProgressParent = worry.sub_worry_counts.total > 0;
+                    return (
+                      <Box
+                        key={worry.id}
+                        component={Link}
+                        href={`/worries/${worry.id}`}
+                        sx={{
+                          px: 1.75,
+                          py: 1.1,
+                          borderRadius: "12px",
+                          bgcolor: isInProgressParent ? "#EFE6E9" : "#FAF6F7",
+                          border: "1px solid",
+                          borderColor: isInProgressParent
+                            ? "#DECED3"
+                            : "#EFE3E6",
+                          textDecoration: "none",
+                          color: "inherit",
+                          display: "block",
+                          transition:
+                            "border-color 0.15s ease, background-color 0.15s ease",
+                          "&:hover": {
+                            borderColor: "#C58997",
+                            bgcolor: isInProgressParent ? "#E9DDE1" : "#F6EFF1",
+                          },
+                        }}
+                      >
+                        {worry.parent && (
+                          <Typography
+                            variant="caption"
+                            color="primary.main"
+                            sx={{
+                              display: "block",
+                              fontWeight: 600,
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            ↳ {worry.parent.content}
+                          </Typography>
+                        )}
                         <Typography
-                          variant="caption"
-                          color="primary.main"
+                          variant="body2"
                           sx={{
-                            display: "block",
-                            fontWeight: 600,
                             overflow: "hidden",
                             textOverflow: "ellipsis",
                             whiteSpace: "nowrap",
                           }}
                         >
-                          ↳ {worry.parent.content}
+                          {worry.content}
                         </Typography>
-                      )}
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {worry.content}
-                      </Typography>
-                      {worry.sub_worry_counts.total > 0 && (
-                        <Typography variant="caption" color="text.secondary">
-                          In progress · {worry.sub_worry_counts.completed}/
-                          {worry.sub_worry_counts.total} steps
-                        </Typography>
-                      )}
-                    </Box>
-                  ))}
+                        {isInProgressParent && (
+                          <Stack
+                            direction="row"
+                            spacing={0.75}
+                            useFlexGap
+                            sx={{
+                              mt: 0.5,
+                              flexWrap: "wrap",
+                              alignItems: "center",
+                            }}
+                          >
+                            <Chip
+                              size="small"
+                              label="In progress"
+                              sx={{
+                                height: 18,
+                                fontSize: "0.68rem",
+                                bgcolor: "#E4D3D9",
+                                color: "#520E20",
+                                fontWeight: 600,
+                              }}
+                            />
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                            >
+                              {worry.sub_worry_counts.completed}/
+                              {worry.sub_worry_counts.total} steps
+                            </Typography>
+                          </Stack>
+                        )}
+                      </Box>
+                    );
+                  })}
                   {pendingCount > pendingPreview.length && (
                     <Typography variant="caption" color="text.secondary">
                       +{pendingCount - pendingPreview.length} more waiting for Worry Period
