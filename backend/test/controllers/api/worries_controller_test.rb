@@ -21,7 +21,7 @@ class Api::WorriesControllerTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
-  test "creates, lists, shows, updates, and deletes worries with sub-worries" do
+  test "creates, lists, shows, updates, and restricts deleting parents with sub-worries" do
     post "/api/worries",
       params: { worry: { content: "I won't be ready for my wedding", notes: "Focus on one vendor per week" } },
       headers: { "Authorization" => "Bearer #{@token}" },
@@ -73,16 +73,34 @@ class Api::WorriesControllerTest < ActionDispatch::IntegrationTest
       as: :json
     assert_response :not_found
 
-    patch "/api/worries/#{child['id']}",
+    # Parent cannot be deleted while sub-worry exists
+    delete "/api/worries/#{parent['id']}",
+      headers: { "Authorization" => "Bearer #{@token}" },
+      as: :json
+    assert_response :unprocessable_entity
+    assert response.parsed_body["errors"].present?
+
+    # Completing parent orphans open sub-worry so it becomes standalone
+    patch "/api/worries/#{parent['id']}",
       params: { worry: { status: "completed" } },
       headers: { "Authorization" => "Bearer #{@token}" },
       as: :json
     assert_response :success
-    updated_child = response.parsed_body["worry"]
-    assert_equal "completed", updated_child["status"]
-    assert_not_nil updated_child["completed_at"]
+    assert_equal 0, response.parsed_body["worry"]["sub_worry_counts"]["total"]
 
+    get "/api/worries/#{child['id']}",
+      headers: { "Authorization" => "Bearer #{@token}" },
+      as: :json
+    assert_response :success
+    assert_nil response.parsed_body["worry"]["parent_id"]
+
+    # Now parent (with 0 remaining sub-worries) and standalone child can both be deleted
     delete "/api/worries/#{parent['id']}",
+      headers: { "Authorization" => "Bearer #{@token}" },
+      as: :json
+    assert_response :no_content
+
+    delete "/api/worries/#{child['id']}",
       headers: { "Authorization" => "Bearer #{@token}" },
       as: :json
     assert_response :no_content

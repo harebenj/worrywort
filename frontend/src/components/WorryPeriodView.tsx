@@ -22,6 +22,7 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
@@ -104,6 +105,8 @@ export default function WorryPeriodView() {
 
   const [nowMs, setNowMs] = React.useState<number | null>(null);
   const [busyId, setBusyId] = React.useState<number | null>(null);
+  const [confirmCompleteWorry, setConfirmCompleteWorry] =
+    React.useState<Worry | null>(null);
 
   const [quickAddOpen, setQuickAddOpen] = React.useState(false);
   const [quickAddText, setQuickAddText] = React.useState("");
@@ -211,13 +214,21 @@ export default function WorryPeriodView() {
         )
       : 0;
 
-  const handleToggle = async (worry: Worry) => {
+  const executeToggle = async (worry: Worry) => {
     setBusyId(worry.id);
     try {
       await toggleWorry(worry);
     } finally {
       setBusyId(null);
     }
+  };
+
+  const handleToggle = (worry: Worry) => {
+    if (worry.status === "pending" && worry.sub_worry_counts.pending > 0) {
+      setConfirmCompleteWorry(worry);
+      return;
+    }
+    void executeToggle(worry);
   };
 
   const handleDelete = async (id: number) => {
@@ -748,15 +759,25 @@ export default function WorryPeriodView() {
                         </Typography>
                       )}
                     </Box>
-                    <IconButton
-                      size="small"
-                      aria-label="Delete completed worry"
-                      disabled={isBusy}
-                      onClick={() => void handleDelete(worry.id)}
-                      sx={{ color: "text.secondary" }}
+                    <Tooltip
+                      title={
+                        worry.sub_worry_counts.total > 0
+                          ? "Worries with sub-worries can’t be deleted"
+                          : "Delete"
+                      }
                     >
-                      <DeleteOutlineRoundedIcon fontSize="small" />
-                    </IconButton>
+                      <span>
+                        <IconButton
+                          size="small"
+                          aria-label="Delete completed worry"
+                          disabled={isBusy || worry.sub_worry_counts.total > 0}
+                          onClick={() => void handleDelete(worry.id)}
+                          sx={{ color: "text.secondary" }}
+                        >
+                          <DeleteOutlineRoundedIcon fontSize="small" />
+                        </IconButton>
+                      </span>
+                    </Tooltip>
                   </Box>
                 );
               })}
@@ -814,6 +835,50 @@ export default function WorryPeriodView() {
             </Button>
           </DialogActions>
         </Box>
+      </Dialog>
+
+      {/* Confirm Orphaning Open Sub-Worries Dialog */}
+      <Dialog
+        open={Boolean(confirmCompleteWorry)}
+        onClose={() => !busyId && setConfirmCompleteWorry(null)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Complete worry with open sub-worries?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary">
+            <strong>“{confirmCompleteWorry?.content}”</strong> still has{" "}
+            {confirmCompleteWorry?.sub_worry_counts.pending} open sub-
+            {confirmCompleteWorry?.sub_worry_counts.pending === 1
+              ? "worry"
+              : "worries"}
+            . Completing it will keep those steps as standalone worries in your
+            active list.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button
+            onClick={() => setConfirmCompleteWorry(null)}
+            color="inherit"
+            disabled={Boolean(busyId)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            disabled={Boolean(busyId)}
+            onClick={() => {
+              const target = confirmCompleteWorry;
+              if (!target) return;
+              void executeToggle(target).then(() =>
+                setConfirmCompleteWorry(null)
+              );
+            }}
+          >
+            Complete & Keep Sub-Worries
+          </Button>
+        </DialogActions>
       </Dialog>
     </Stack>
   );

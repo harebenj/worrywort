@@ -51,23 +51,35 @@ class WorryTest < ActiveSupport::TestCase
     assert_not worry.valid?
   end
 
-  test "supports sub_worries and prevents cycles or cross-user parents" do
-    parent = @user.worries.create!(content: "Wedding prep")
-    child = @user.worries.create!(content: "Book florist", parent: parent, scheduled_for: Date.new(2026, 12, 14))
-    assert child.valid?
-    assert_equal [ child ], parent.sub_worries.to_a
+  test "restricts deleting parent with sub-worries and orphans pending sub-worries on completion" do
+    parent = @user.worries.create!(content: "I'm not good enough")
+    open_child = @user.worries.create!(content: "Practice self-compassion", parent: parent, scheduled_for: Date.new(2026, 12, 14))
+    done_child = @user.worries.create!(content: "Journal wins", parent: parent, status: "completed")
 
     # Cannot assign self or circular parent
     assert_not parent.update(parent: parent)
-    assert_not parent.update(parent: child)
+    assert_not parent.update(parent: open_child)
+    parent.reload
 
     # Cannot link to another user's worry
     other_worry = @other_user.worries.create!(content: "Private worry")
     cross_child = @user.worries.new(content: "Cross", parent: other_worry)
     assert_not cross_child.valid?
 
-    # Destroying parent cascades sub-worries
-    parent.destroy!
-    assert_nil Worry.find_by(id: child.id)
+    # Cannot delete parent while sub-worries exist
+    assert_not parent.destroy
+    assert parent.errors[:base].present?
+
+    # Completing parent orphans open sub-worry while keeping completed child linked
+    parent.update!(status: "completed")
+    assert_nil open_child.reload.parent_id
+    assert_equal parent.id, done_child.reload.parent_id
+
+    # Still cannot delete parent while completed child remains
+    assert_not parent.destroy
+
+    # Deleting remaining child allows deleting parent
+    done_child.destroy!
+    assert parent.destroy
   end
 end

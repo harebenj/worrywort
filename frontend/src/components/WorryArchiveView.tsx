@@ -235,23 +235,35 @@ export default function WorryArchiveView() {
                                   </IconButton>
                                 </Tooltip>
 
-                                <Tooltip title="Delete">
-                                  <IconButton
-                                    size="small"
-                                    color="error"
-                                    aria-label="Delete archived worry"
-                                    disabled={isBusy}
-                                    onClick={() => void handleDelete(worry.id)}
-                                    sx={{
-                                      border: "1px solid rgba(211, 47, 47, 0.35)",
-                                      "&:hover": {
-                                        borderColor: "error.main",
-                                        bgcolor: "rgba(211, 47, 47, 0.08)",
-                                      },
-                                    }}
-                                  >
-                                    <DeleteOutlineRoundedIcon fontSize="small" />
-                                  </IconButton>
+                                <Tooltip
+                                  title={
+                                    worry.sub_worry_counts.total > 0
+                                      ? "Worries with sub-worries can’t be deleted"
+                                      : "Delete"
+                                  }
+                                >
+                                  <span>
+                                    <IconButton
+                                      size="small"
+                                      color="error"
+                                      aria-label="Delete archived worry"
+                                      disabled={
+                                        isBusy ||
+                                        worry.sub_worry_counts.total > 0
+                                      }
+                                      onClick={() => void handleDelete(worry.id)}
+                                      sx={{
+                                        border:
+                                          "1px solid rgba(211, 47, 47, 0.35)",
+                                        "&:hover": {
+                                          borderColor: "error.main",
+                                          bgcolor: "rgba(211, 47, 47, 0.08)",
+                                        },
+                                      }}
+                                    >
+                                      <DeleteOutlineRoundedIcon fontSize="small" />
+                                    </IconButton>
+                                  </span>
                                 </Tooltip>
                               </Stack>
                             </Box>

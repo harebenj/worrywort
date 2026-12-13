@@ -10,7 +10,7 @@ class Worry < ApplicationRecord
            class_name: "Worry",
            foreign_key: :parent_id,
            inverse_of: :parent,
-           dependent: :destroy
+           dependent: :restrict_with_error
 
   validates :content, presence: true, length: { maximum: 2000 }
   validates :notes, length: { maximum: 10000 }, allow_nil: true
@@ -20,6 +20,7 @@ class Worry < ApplicationRecord
   validate :valid_parent_relationship
 
   before_save :sync_completed_at
+  after_save :orphan_pending_sub_worries, if: -> { saved_change_to_status? && status == "completed" }
 
   scope :ordered_for_period, -> {
     order(Arel.sql("CASE WHEN status = 'pending' THEN 0 ELSE 1 END, created_at DESC"))
@@ -37,6 +38,10 @@ class Worry < ApplicationRecord
     else
       self.completed_at = nil
     end
+  end
+
+  def orphan_pending_sub_worries
+    sub_worries.where(status: "pending").update_all(parent_id: nil, updated_at: Time.current)
   end
 
   def valid_parent_relationship

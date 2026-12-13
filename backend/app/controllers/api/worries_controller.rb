@@ -23,6 +23,7 @@ module Api
 
     def update
       if @worry.update(worry_update_params)
+        @worry.reload
         render json: { worry: serialize_worry(@worry) }
       else
         render json: { errors: @worry.errors.full_messages }, status: :unprocessable_entity
@@ -30,8 +31,11 @@ module Api
     end
 
     def destroy
-      @worry.destroy!
-      head :no_content
+      if @worry.destroy
+        head :no_content
+      else
+        render json: { errors: @worry.errors.full_messages }, status: :unprocessable_entity
+      end
     end
 
     private

@@ -21,6 +21,7 @@ import Skeleton from "@mui/material/Skeleton";
 import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
@@ -61,6 +62,7 @@ export default function WorryDetailView() {
   const [customDateOpen, setCustomDateOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = React.useState(false);
+  const [confirmCompleteOpen, setConfirmCompleteOpen] = React.useState(false);
   const [toast, setToast] = React.useState<string | null>(null);
 
   const [subContent, setSubContent] = React.useState("");
@@ -141,15 +143,19 @@ export default function WorryDetailView() {
     [worry?.sub_worries]
   );
 
+  const openSubCount = React.useMemo(
+    () => subWorries.filter((sw) => sw.status === "pending").length,
+    [subWorries]
+  );
+
   const allSubWorriesCompleted =
-    subWorries.length > 0 &&
-    subWorries.every((sw) => sw.status === "completed");
+    subWorries.length > 0 && openSubCount === 0;
 
   const currentNotes = notesDraft ?? worry?.notes ?? "";
   const notesDirty =
     notesDraft !== null && notesDraft !== (worry?.notes ?? "");
 
-  const handleToggleMain = async () => {
+  const executeToggleMain = async () => {
     if (!worry) return;
     setBusy(true);
     try {
@@ -158,6 +164,15 @@ export default function WorryDetailView() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleToggleMain = () => {
+    if (!worry) return;
+    if (worry.status === "pending" && openSubCount > 0) {
+      setConfirmCompleteOpen(true);
+      return;
+    }
+    void executeToggleMain();
   };
 
   const handleSaveTitle = async () => {
@@ -495,14 +510,25 @@ export default function WorryDetailView() {
                   >
                     <EditRoundedIcon fontSize="small" />
                   </IconButton>
-                  <IconButton
-                    size="small"
-                    color="error"
-                    aria-label="Delete worry"
-                    onClick={() => setConfirmDeleteOpen(true)}
+                  <Tooltip
+                    title={
+                      subWorries.length > 0
+                        ? "Worries with sub-worries can’t be deleted — complete them instead"
+                        : "Delete worry"
+                    }
                   >
-                    <DeleteOutlineRoundedIcon fontSize="small" />
-                  </IconButton>
+                    <span>
+                      <IconButton
+                        size="small"
+                        color="error"
+                        aria-label="Delete worry"
+                        disabled={subWorries.length > 0}
+                        onClick={() => setConfirmDeleteOpen(true)}
+                      >
+                        <DeleteOutlineRoundedIcon fontSize="small" />
+                      </IconButton>
+                    </span>
+                  </Tooltip>
                 </Stack>
               )}
             </Stack>
@@ -900,9 +926,7 @@ export default function WorryDetailView() {
         <DialogTitle>Delete this worry?</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
-            {subWorries.length > 0
-              ? `This will permanently delete this worry and its ${subWorries.length} sub-${subWorries.length === 1 ? "worry" : "worries"}.`
-              : "This will permanently delete this worry."}
+            This will permanently delete this worry.
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
@@ -920,6 +944,49 @@ export default function WorryDetailView() {
             onClick={() => void handleDeleteMain()}
           >
             {busy ? "Deleting..." : "Delete"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={confirmCompleteOpen}
+        onClose={() => !busy && setConfirmCompleteOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Complete worry with open sub-worries?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary">
+            This worry still has {openSubCount} open sub-
+            {openSubCount === 1 ? "worry" : "worries"}. Completing it will keep{" "}
+            {openSubCount === 1
+              ? "that step as a standalone worry"
+              : "those steps as standalone worries"}{" "}
+            in your active list.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button
+            onClick={() => setConfirmCompleteOpen(false)}
+            color="inherit"
+            disabled={busy}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            disabled={busy}
+            onClick={() => {
+              void executeToggleMain().then(() => {
+                setConfirmCompleteOpen(false);
+                setToast(
+                  "Completed — open sub-worries kept as standalone worries"
+                );
+              });
+            }}
+          >
+            {busy ? "Completing..." : "Complete & Keep Sub-Worries"}
           </Button>
         </DialogActions>
       </Dialog>
