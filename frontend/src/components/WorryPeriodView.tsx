@@ -27,6 +27,7 @@ import Typography from "@mui/material/Typography";
 import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import CheckCircleOutlineRoundedIcon from "@mui/icons-material/CheckCircleOutlineRounded";
+import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import EventRoundedIcon from "@mui/icons-material/EventRounded";
@@ -43,6 +44,7 @@ import {
   formatCountdownMMSS,
   formatScheduledDateLabel,
   formatTime12h,
+  isOnOrAfterLocalDayStart,
 } from "@/lib/time";
 import {
   getLocalTodayKey,
@@ -55,8 +57,83 @@ import {
 } from "@/lib/timerStore";
 import type { Worry } from "@/lib/types";
 
+const ENCOURAGEMENT_MESSAGES_WITH_PROGRESS = [
+  "Way to go! Putting boundaries around worry time takes real practice.",
+  "Nice work—anything still on your list can wait safely until tomorrow.",
+  "Solid effort today. Every Worry Period teaches your brain it doesn’t need to panic right now.",
+  "Well done! Breaking big worries into concrete steps makes tomorrow feel much lighter.",
+  "Great job showing up. You gave these thoughts their scheduled space—now go enjoy the rest of your day.",
+  "Progress over perfection. Building a steady Worry Period habit is how anxiety loses its grip.",
+  "You handled today’s session well—close the list and let your mind take a breather.",
+] as const;
+
+const ENCOURAGEMENT_MESSAGES_QUIET = [
+  "Way to go! Showing up—even on a quiet day—builds the habit of keeping worries in their place.",
+  "Nice work checking in. Any worries left waiting can safely sit until tomorrow’s Worry Period.",
+  "Great job honoring your Worry Time boundary today. You’re free to step away and focus on your day.",
+  "Consistency matters more than checking boxes. Giving yourself this calm check-in is real CBT progress.",
+] as const;
+
+function pickDailyIndex(dateKey: string, length: number): number {
+  let hash = 0;
+  for (let i = 0; i < dateKey.length; i += 1) {
+    hash = (hash * 31 + dateKey.charCodeAt(i)) >>> 0;
+  }
+  return hash % length;
+}
+
+function buildPeriodSummary(
+  resolvedCount: number,
+  brokenDownCount: number,
+  dateKey: string
+): { headline: string; encouragement: string } {
+  const resolvedLabel =
+    resolvedCount === 1 ? "1 worry" : `${resolvedCount} worries`;
+  const brokenLabel =
+    brokenDownCount === 1 ? "1 worry" : `${brokenDownCount} worries`;
+
+  if (resolvedCount > 0 && brokenDownCount > 0) {
+    return {
+      headline: `You resolved ${resolvedLabel} and broke down ${brokenDownCount} into smaller steps!`,
+      encouragement:
+        ENCOURAGEMENT_MESSAGES_WITH_PROGRESS[
+          pickDailyIndex(dateKey, ENCOURAGEMENT_MESSAGES_WITH_PROGRESS.length)
+        ],
+    };
+  }
+
+  if (resolvedCount > 0) {
+    return {
+      headline: `You resolved ${resolvedLabel} today!`,
+      encouragement:
+        ENCOURAGEMENT_MESSAGES_WITH_PROGRESS[
+          pickDailyIndex(dateKey, ENCOURAGEMENT_MESSAGES_WITH_PROGRESS.length)
+        ],
+    };
+  }
+
+  if (brokenDownCount > 0) {
+    return {
+      headline: `You broke down ${brokenLabel} into smaller steps today!`,
+      encouragement:
+        ENCOURAGEMENT_MESSAGES_WITH_PROGRESS[
+          pickDailyIndex(dateKey, ENCOURAGEMENT_MESSAGES_WITH_PROGRESS.length)
+        ],
+    };
+  }
+
+  return {
+    headline: "You completed today’s Worry Period!",
+    encouragement:
+      ENCOURAGEMENT_MESSAGES_QUIET[
+        pickDailyIndex(dateKey, ENCOURAGEMENT_MESSAGES_QUIET.length)
+      ],
+  };
+}
+
 export default function WorryPeriodView() {
   const {
+    worries,
     pendingWorries,
     upcomingWorries,
     completedTodayWorries,
@@ -65,6 +142,7 @@ export default function WorryPeriodView() {
     completedTodayCount,
     settings,
     loading,
+    now,
     schedule,
     addWorry,
     toggleWorry,
@@ -189,6 +267,17 @@ export default function WorryPeriodView() {
     writeTimerState(null);
   };
 
+  const finishPeriod = () => {
+    setNowMs(Date.now());
+    writeTimerState({
+      status: "completed",
+      durationSeconds: sessionTotalSeconds,
+      remainingSeconds: 0,
+      endAt: null,
+      dateKey: schedule.todayKey || getLocalTodayKey(),
+    });
+  };
+
   const extendFiveMinutes = () => {
     const extra = 5 * 60;
     const now = Date.now();
@@ -292,6 +381,30 @@ export default function WorryPeriodView() {
 
     return Array.from(groups.values());
   }, [upcomingWorries, schedule.todayKey]);
+
+  const brokenDownTodayCount = React.useMemo(() => {
+    if (!now) return 0;
+    const parentIds = new Set<number>();
+    for (const worry of worries) {
+      if (
+        worry.parent_id !== null &&
+        isOnOrAfterLocalDayStart(worry.created_at, now)
+      ) {
+        parentIds.add(worry.parent_id);
+      }
+    }
+    return parentIds.size;
+  }, [worries, now]);
+
+  const periodFeedback = React.useMemo(
+    () =>
+      buildPeriodSummary(
+        completedTodayCount,
+        brokenDownTodayCount,
+        schedule.todayKey || "today"
+      ),
+    [completedTodayCount, brokenDownTodayCount, schedule.todayKey]
+  );
 
   const renderActiveRow = (worry: Worry) => {
     const isBusy = busyId === worry.id;
@@ -487,7 +600,7 @@ export default function WorryPeriodView() {
                   "Timer running — work through your worry list at a calm pace"}
                 {timerStatus === "paused" && "Timer paused"}
                 {timerStatus === "completed" &&
-                  "Time’s up — great job containing your worries to this session"}
+                  "Session complete — great job containing your worries to this period"}
               </Typography>
             </Box>
 
@@ -507,19 +620,24 @@ export default function WorryPeriodView() {
             {timerStatus === "completed" && (
               <Alert
                 severity="success"
-                sx={{ borderRadius: "12px" }}
+                sx={{ borderRadius: "12px", alignItems: "flex-start" }}
                 action={
                   <Button
                     color="inherit"
                     size="small"
                     onClick={extendFiveMinutes}
+                    sx={{ flexShrink: 0 }}
                   >
                     +5 min
                   </Button>
                 }
               >
-                Your {settings.worry_duration_minutes}-minute Worry Period is
-                complete. Any remaining worries can wait until tomorrow.
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  {periodFeedback.headline}
+                </Typography>
+                <Typography variant="body2" sx={{ mt: 0.25 }}>
+                  {periodFeedback.encouragement}
+                </Typography>
               </Alert>
             )}
 
@@ -552,6 +670,17 @@ export default function WorryPeriodView() {
                     : timerStatus === "completed"
                       ? "Start New Period"
                       : "Start Worry Period"}
+                </Button>
+              )}
+
+              {(timerStatus === "running" || timerStatus === "paused") && (
+                <Button
+                  variant="outlined"
+                  color="primary"
+                  startIcon={<CheckRoundedIcon />}
+                  onClick={finishPeriod}
+                >
+                  Finish Period
                 </Button>
               )}
 
