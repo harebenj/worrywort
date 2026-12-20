@@ -9,8 +9,7 @@ class WorryBreakdownService
   API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
   def self.api_key
-    ENV["GEMINI_API_KEY"].presence ||
-      Rails.application.credentials.dig(:gemini, :api_key).presence
+    AppSecrets.fetch("GEMINI_API_KEY", :gemini, :api_key)
   end
 
   def self.suggest_for(worry)

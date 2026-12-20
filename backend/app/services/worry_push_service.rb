@@ -2,13 +2,14 @@ class WorryPushService
   class MissingVapidConfigError < StandardError; end
 
   def self.vapid_config
-    public_key = ENV["VAPID_PUBLIC_KEY"].presence ||
-                 Rails.application.credentials.dig(:vapid, :public_key).presence
-    private_key = ENV["VAPID_PRIVATE_KEY"].presence ||
-                  Rails.application.credentials.dig(:vapid, :private_key).presence
-    subject = ENV["VAPID_SUBJECT"].presence ||
-              Rails.application.credentials.dig(:vapid, :subject).presence ||
-              "mailto:notifications@worrywort.app"
+    public_key = AppSecrets.fetch("VAPID_PUBLIC_KEY", :vapid, :public_key)
+    private_key = AppSecrets.fetch("VAPID_PRIVATE_KEY", :vapid, :private_key)
+    subject = AppSecrets.fetch(
+      "VAPID_SUBJECT",
+      :vapid,
+      :subject,
+      default: "mailto:notifications@worrywort.app"
+    )
 
     return nil if public_key.blank? || private_key.blank?
 

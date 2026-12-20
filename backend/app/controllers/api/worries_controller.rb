@@ -5,17 +5,17 @@ module Api
     def index
       worries = current_user.worries.ordered_for_period.includes(:parent, :sub_worries)
       worries = worries.where(status: params[:status]) if params[:status].present?
-      render json: { worries: worries.map { |worry| serialize_worry(worry) } }
+      render json: { worries: WorrySerializer.collection(worries) }
     end
 
     def show
-      render json: { worry: serialize_worry(@worry, include_sub_worries: true) }
+      render json: { worry: WorrySerializer.call(@worry, include_sub_worries: true) }
     end
 
     def create
       worry = current_user.worries.new(worry_params)
       if worry.save
-        render json: { worry: serialize_worry(worry) }, status: :created
+        render json: { worry: WorrySerializer.call(worry) }, status: :created
       else
         render json: { errors: worry.errors.full_messages }, status: :unprocessable_entity
       end
@@ -24,7 +24,7 @@ module Api
     def update
       if @worry.update(worry_update_params)
         @worry.reload
-        render json: { worry: serialize_worry(@worry) }
+        render json: { worry: WorrySerializer.call(@worry) }
       else
         render json: { errors: @worry.errors.full_messages }, status: :unprocessable_entity
       end
@@ -61,41 +61,6 @@ module Api
 
     def worry_update_params
       params.require(:worry).permit(:content, :status, :category, :parent_id, :scheduled_for, :notes, :action_type)
-    end
-
-    def serialize_worry(worry, include_sub_worries: false)
-      sub_worries = worry.sub_worries.to_a
-      completed_subs = sub_worries.count { |sw| sw.status == "completed" }
-
-      payload = {
-        id: worry.id,
-        content: worry.content,
-        status: worry.status,
-        category: worry.category,
-        parent_id: worry.parent_id,
-        scheduled_for: worry.scheduled_for&.iso8601,
-        notes: worry.notes,
-        action_type: worry.action_type,
-        completed_at: worry.completed_at,
-        created_at: worry.created_at,
-        updated_at: worry.updated_at,
-        parent: worry.parent ? {
-          id: worry.parent.id,
-          content: worry.parent.content,
-          status: worry.parent.status
-        } : nil,
-        sub_worry_counts: {
-          total: sub_worries.size,
-          completed: completed_subs,
-          pending: sub_worries.size - completed_subs
-        }
-      }
-
-      if include_sub_worries
-        payload[:sub_worries] = sub_worries.map { |sw| serialize_worry(sw) }
-      end
-
-      payload
     end
   end
 end
