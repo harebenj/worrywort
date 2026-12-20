@@ -32,6 +32,7 @@ import {
   fetchAdminUsers,
 } from "@/lib/api";
 import type { AdminUser } from "@/lib/types";
+import { READONLY_BADGE_SX, ROSE_BADGE_SX } from "@/theme/chipStyles";
 
 export default function AdminUsersCard({
   onNotify,
@@ -304,20 +305,11 @@ export default function AdminUsersCard({
                               size="small"
                               color="primary"
                               variant="outlined"
-                              sx={{ height: 20, fontSize: "0.7rem" }}
+                              sx={READONLY_BADGE_SX}
                             />
                           )}
                           {isSelf && (
-                            <Chip
-                              label="You"
-                              size="small"
-                              sx={{
-                                height: 20,
-                                fontSize: "0.7rem",
-                                bgcolor: "#F6E5E9",
-                                color: "#520E20",
-                              }}
-                            />
+                            <Chip label="You" size="small" sx={ROSE_BADGE_SX} />
                           )}
                         </Stack>
                         <Typography

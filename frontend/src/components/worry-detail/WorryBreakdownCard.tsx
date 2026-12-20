@@ -25,6 +25,11 @@ import SubWorrySuggestionsPanel, {
 import { getErrorMessage, suggestSubWorries } from "@/lib/api";
 import { formatScheduledDateLabel, isScheduledForFuture } from "@/lib/time";
 import type { SuggestionTiming, Worry } from "@/lib/types";
+import {
+  READONLY_BADGE_SX,
+  ROSE_BADGE_SX,
+  SELECTOR_CHIP_SX,
+} from "@/theme/chipStyles";
 
 interface WorryBreakdownCardProps {
   worryId: number;
@@ -42,12 +47,6 @@ interface WorryBreakdownCardProps {
   onReload: () => Promise<void>;
   onToast: (message: string) => void;
 }
-
-const SELECTOR_CHIP_SX = {
-  height: 36,
-  borderRadius: 999,
-  px: 0.75,
-} as const;
 
 export default function WorryBreakdownCard({
   worryId,
@@ -467,12 +466,7 @@ export default function WorryBreakdownCard({
                               sub.scheduled_for,
                               todayKey
                             )}
-                            sx={{
-                              height: 20,
-                              fontSize: "0.7rem",
-                              bgcolor: "#F6E5E9",
-                              color: "#520E20",
-                            }}
+                            sx={ROSE_BADGE_SX}
                           />
                         )}
                         {sub.sub_worry_counts.total > 0 && (
@@ -480,7 +474,7 @@ export default function WorryBreakdownCard({
                             size="small"
                             label={`${sub.sub_worry_counts.completed}/${sub.sub_worry_counts.total} steps`}
                             variant="outlined"
-                            sx={{ height: 20, fontSize: "0.7rem" }}
+                            sx={READONLY_BADGE_SX}
                           />
                         )}
                       </Stack>

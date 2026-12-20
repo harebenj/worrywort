@@ -13,18 +13,18 @@ import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
 import { findSimilarWorries, getErrorMessage } from "@/lib/api";
 import { formatIntensitySummary } from "@/lib/intensity";
 import type { SimilarWorriesResult } from "@/lib/types";
+import {
+  READONLY_BADGE_SX,
+  ROSE_BADGE_SX,
+  SAGE_BADGE_SX,
+  SELECTOR_CHIP_SX,
+} from "@/theme/chipStyles";
 
 interface PastPerspectivesPanelProps {
   worryId: number;
   variant: "actionable" | "non_actionable";
   onCopyToNotes: (snippet: string) => void;
 }
-
-const READONLY_BADGE_SX = {
-  height: 20,
-  fontSize: "0.7rem",
-  fontWeight: 600,
-} as const;
 
 export default function PastPerspectivesPanel({
   worryId,
@@ -88,9 +88,7 @@ export default function PastPerspectivesPanel({
         variant="outlined"
         onClick={() => void handleTrigger()}
         sx={{
-          height: 36,
-          borderRadius: 999,
-          px: 0.75,
+          ...SELECTOR_CHIP_SX,
           bgcolor: "#FFFFFF",
           borderColor,
           color: accentColor,
@@ -182,11 +180,7 @@ export default function PastPerspectivesPanel({
                               ? "Faded on its own"
                               : "Resolved"
                           }
-                          sx={{
-                            ...READONLY_BADGE_SX,
-                            bgcolor: "#E3EFE6",
-                            color: "#1E4D2B",
-                          }}
+                          sx={SAGE_BADGE_SX}
                         />
                         {dateLabel && (
                           <Chip
@@ -200,11 +194,7 @@ export default function PastPerspectivesPanel({
                           <Chip
                             size="small"
                             label={intensityLabel}
-                            sx={{
-                              ...READONLY_BADGE_SX,
-                              bgcolor: "#F6E5E9",
-                              color: "#520E20",
-                            }}
+                            sx={ROSE_BADGE_SX}
                           />
                         )}
                       </Stack>

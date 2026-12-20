@@ -27,6 +27,7 @@ import {
   GROUNDING_ACTIVITIES,
 } from "@/lib/periodSummary";
 import type { WorryPeriodSession } from "@/lib/types";
+import { SAGE_BADGE_SX } from "@/theme/chipStyles";
 
 const inFlightCreates = new Map<string, Promise<WorryPeriodSession>>();
 
@@ -227,39 +228,21 @@ export default function PostWorryPeriodWrapUp({
                   <Chip
                     size="small"
                     label={`${sessionResolvedCount} resolved`}
-                    sx={{
-                      height: 22,
-                      fontSize: "0.72rem",
-                      bgcolor: "#E3EFE6",
-                      color: "#1E4D2B",
-                      fontWeight: 600,
-                    }}
+                    sx={SAGE_BADGE_SX}
                   />
                 )}
                 {sessionFadedCount > 0 && (
                   <Chip
                     size="small"
                     label={`${sessionFadedCount} faded on their own`}
-                    sx={{
-                      height: 22,
-                      fontSize: "0.72rem",
-                      bgcolor: "#E3EFE6",
-                      color: "#1E4D2B",
-                      fontWeight: 600,
-                    }}
+                    sx={SAGE_BADGE_SX}
                   />
                 )}
                 {sessionBrokenDownCount > 0 && (
                   <Chip
                     size="small"
                     label={`${sessionBrokenDownCount} broken into steps`}
-                    sx={{
-                      height: 22,
-                      fontSize: "0.72rem",
-                      bgcolor: "#E3EFE6",
-                      color: "#1E4D2B",
-                      fontWeight: 600,
-                    }}
+                    sx={SAGE_BADGE_SX}
                   />
                 )}
               </Stack>

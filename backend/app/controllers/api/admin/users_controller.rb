@@ -6,14 +6,14 @@ module Api
 
       def index
         users = User.order(:created_at, :id)
-        render json: { users: users.map { |u| serialize_admin_user(u) } }
+        render json: { users: AdminUserSerializer.collection(users) }
       end
 
       def create
         user = User.new(user_params)
         if user.save
           user.settings_record
-          render json: { user: serialize_admin_user(user) }, status: :created
+          render json: { user: AdminUserSerializer.call(user) }, status: :created
         else
           render json: { errors: user.errors.full_messages }, status: :unprocessable_entity
         end
@@ -45,10 +45,6 @@ module Api
 
       def user_params
         params.require(:user).permit(:name, :email, :password, :admin)
-      end
-
-      def serialize_admin_user(user)
-        user.as_json(only: [ :id, :name, :email, :admin, :created_at ])
       end
     end
   end

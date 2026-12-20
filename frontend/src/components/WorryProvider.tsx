@@ -16,13 +16,13 @@ import {
   updateSettings,
   updateWorry,
 } from "@/lib/api";
+import { useLocalPeriodPrompt } from "@/hooks/useLocalPeriodPrompt";
 import {
   getExistingPushSubscription,
   registerServiceWorker,
   syncExistingPushSubscription,
 } from "@/lib/push";
 import {
-  formatTime12h,
   getWorryScheduleStatus,
   isOnOrAfterLocalDayStart,
   isScheduledForFuture,
@@ -105,30 +105,6 @@ const DEFAULT_SETTINGS: WorrySettings = {
   updated_at: "",
 };
 
-const DISMISS_STORAGE_KEY = "worrywort_dismissed_prompt_date";
-const NOTIFIED_STORAGE_KEY = "worrywort_notified_prompt_date";
-const dismissListeners = new Set<() => void>();
-
-function subscribeDismiss(listener: () => void) {
-  dismissListeners.add(listener);
-  return () => {
-    dismissListeners.delete(listener);
-  };
-}
-
-function getDismissSnapshot(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return localStorage.getItem(DISMISS_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function getDismissServerSnapshot(): string | null {
-  return null;
-}
-
 const WorryContext = React.createContext<WorryContextValue | undefined>(
   undefined
 );
@@ -142,12 +118,6 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [now, setNow] = React.useState<Date | null>(null);
-
-  const dismissedDate = React.useSyncExternalStore(
-    subscribeDismiss,
-    getDismissSnapshot,
-    getDismissServerSnapshot
-  );
 
   React.useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -365,56 +335,13 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
   const completedTodayCount = completedTodayWorries.length;
   const archivedCount = archivedWorries.length;
 
-  const promptOpen =
-    Boolean(user) &&
-    !loading &&
-    schedule.isWithinWindow &&
-    dismissedDate !== schedule.todayKey;
-
-  // Fire a browser notification once per day when Worry Time opens (if permission granted)
-  React.useEffect(() => {
-    if (
-      !promptOpen ||
-      typeof window === "undefined" ||
-      !("Notification" in window)
-    ) {
-      return;
-    }
-    if (Notification.permission !== "granted") {
-      return;
-    }
-
-    try {
-      const alreadyNotified = localStorage.getItem(NOTIFIED_STORAGE_KEY);
-      if (alreadyNotified === schedule.todayKey) {
-        return;
-      }
-      localStorage.setItem(NOTIFIED_STORAGE_KEY, schedule.todayKey);
-      new Notification("Time for your Worry Period", {
-        body: `Your ${settings.worry_duration_minutes}-minute session (${formatTime12h(settings.worry_time)}) is ready with ${pendingCount} ${pendingCount === 1 ? "worry" : "worries"}.`,
-        icon: "/icon.svg",
-      });
-    } catch {
-      // Ignore notification errors on platforms requiring ServiceWorkerRegistration
-    }
-  }, [
-    promptOpen,
-    schedule.todayKey,
-    settings.worry_duration_minutes,
-    settings.worry_time,
+  const { promptOpen, dismissPromptForToday } = useLocalPeriodPrompt({
+    enabled: Boolean(user) && !loading,
+    schedule,
+    worryTime: settings.worry_time,
+    worryDurationMinutes: settings.worry_duration_minutes,
     pendingCount,
-  ]);
-
-  const dismissPromptForToday = React.useCallback(() => {
-    try {
-      localStorage.setItem(DISMISS_STORAGE_KEY, schedule.todayKey);
-    } catch {
-      // Ignore storage failures
-    }
-    for (const listener of dismissListeners) {
-      listener();
-    }
-  }, [schedule.todayKey]);
+  });
 
   const addWorry = React.useCallback(
     async (input: string | CreateWorryInput) => {

@@ -172,7 +172,8 @@ export default function SubWorrySuggestionsPanel({
           </Button>
           <Button
             size="small"
-            variant="contained"
+            variant="outlined"
+            color="primary"
             disabled={selectedCount === 0 || adding}
             onClick={onAddSelected}
             startIcon={

@@ -19,6 +19,7 @@ import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
 import TimerRoundedIcon from "@mui/icons-material/TimerRounded";
 import { useWorryApp } from "@/components/WorryProvider";
 import { formatTime12h, formatTimeUntil } from "@/lib/time";
+import { IN_PROGRESS_BADGE_SX } from "@/theme/chipStyles";
 import { startNewWorryPeriodTimer } from "@/lib/timerStore";
 
 export default function HomeDashboard() {
@@ -303,13 +304,7 @@ export default function HomeDashboard() {
                             <Chip
                               size="small"
                               label="In progress"
-                              sx={{
-                                height: 18,
-                                fontSize: "0.68rem",
-                                bgcolor: "#E4D3D9",
-                                color: "#520E20",
-                                fontWeight: 600,
-                              }}
+                              sx={IN_PROGRESS_BADGE_SX}
                             />
                             <Typography
                               variant="caption"

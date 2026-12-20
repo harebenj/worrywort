@@ -12,6 +12,11 @@ import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import SubdirectoryArrowRightRoundedIcon from "@mui/icons-material/SubdirectoryArrowRightRounded";
 import type { Worry } from "@/lib/types";
+import {
+  IN_PROGRESS_BADGE_SX,
+  PLUM_BADGE_SX,
+  READONLY_BADGE_SX,
+} from "@/theme/chipStyles";
 
 interface WorryPeriodRowProps {
   worry: Worry;
@@ -115,27 +120,15 @@ export default function WorryPeriodRow({
               size="small"
               label="Actionable"
               sx={{
-                height: 20,
-                fontSize: "0.7rem",
+                ...READONLY_BADGE_SX,
                 bgcolor: "#FBECEF",
                 color: "primary.dark",
-                fontWeight: 600,
               }}
             />
           )}
 
           {worry.category === "non_actionable" && (
-            <Chip
-              size="small"
-              label="Hypothetical"
-              sx={{
-                height: 20,
-                fontSize: "0.7rem",
-                bgcolor: "#EFEAF4",
-                color: "#4A3B5C",
-                fontWeight: 600,
-              }}
-            />
+            <Chip size="small" label="Hypothetical" sx={PLUM_BADGE_SX} />
           )}
 
           {(worry.review_intensity ?? worry.initial_intensity) !== null && (
@@ -148,7 +141,7 @@ export default function WorryPeriodRow({
                   : `${worry.review_intensity ?? worry.initial_intensity}/10`
               }
               variant="outlined"
-              sx={{ height: 20, fontSize: "0.7rem" }}
+              sx={READONLY_BADGE_SX}
             />
           )}
 
@@ -157,20 +150,14 @@ export default function WorryPeriodRow({
               <Chip
                 size="small"
                 label="In progress"
-                sx={{
-                  height: 20,
-                  fontSize: "0.7rem",
-                  bgcolor: "#EADCE0",
-                  color: "#520E20",
-                  fontWeight: 600,
-                }}
+                sx={IN_PROGRESS_BADGE_SX}
               />
               <Chip
                 size="small"
                 icon={<AccountTreeRoundedIcon sx={{ fontSize: 13 }} />}
                 label={`${worry.sub_worry_counts.completed}/${worry.sub_worry_counts.total} steps`}
                 variant="outlined"
-                sx={{ height: 20, fontSize: "0.7rem" }}
+                sx={READONLY_BADGE_SX}
               />
             </>
           )}
