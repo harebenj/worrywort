@@ -154,6 +154,15 @@ export function isScheduledForFuture(
   return scheduledFor > todayKey;
 }
 
+export function addDaysToDateKey(dateKey: string, days: number): string {
+  if (!dateKey) return "";
+  const parsed = parseDateKey(dateKey);
+  if (!parsed) return "";
+  const next = new Date(parsed);
+  next.setDate(next.getDate() + days);
+  return toLocalDateKey(next);
+}
+
 export function formatScheduledDateLabel(
   scheduledFor: string | null | undefined,
   todayKey: string
@@ -162,26 +171,21 @@ export function formatScheduledDateLabel(
   if (todayKey && scheduledFor <= todayKey) return "Today’s Worry Period";
 
   if (todayKey) {
-    const todayDate = parseDateKey(todayKey);
-    if (todayDate) {
-      const tomorrowDate = new Date(todayDate);
-      tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-      const tomorrowKey = toLocalDateKey(tomorrowDate);
-      const parsed = parseDateKey(scheduledFor);
-      if (parsed) {
-        const shortDate = parsed.toLocaleDateString([], {
-          month: "short",
-          day: "numeric",
-        });
-        if (scheduledFor === tomorrowKey) {
-          return `Tomorrow · ${shortDate}`;
-        }
-        return parsed.toLocaleDateString([], {
-          weekday: "short",
-          month: "short",
-          day: "numeric",
-        });
+    const tomorrowKey = addDaysToDateKey(todayKey, 1);
+    const parsed = parseDateKey(scheduledFor);
+    if (tomorrowKey && parsed) {
+      const shortDate = parsed.toLocaleDateString([], {
+        month: "short",
+        day: "numeric",
+      });
+      if (scheduledFor === tomorrowKey) {
+        return `Tomorrow · ${shortDate}`;
       }
+      return parsed.toLocaleDateString([], {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      });
     }
   }
 

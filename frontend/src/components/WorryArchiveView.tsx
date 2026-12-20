@@ -5,6 +5,7 @@ import Link from "next/link";
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
@@ -12,6 +13,7 @@ import CardContent from "@mui/material/CardContent";
 import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import Skeleton from "@mui/material/Skeleton";
+import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
@@ -21,6 +23,7 @@ import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
 import { useWorryApp } from "@/components/WorryProvider";
+import { getErrorMessage } from "@/lib/api";
 import { formatArchiveDayHeading, getLocalDayKey } from "@/lib/time";
 import type { Worry } from "@/lib/types";
 
@@ -34,6 +37,7 @@ export default function WorryArchiveView() {
   const { archivedWorries, loading, now, toggleWorry, removeWorry } =
     useWorryApp();
   const [busyId, setBusyId] = React.useState<number | null>(null);
+  const [actionError, setActionError] = React.useState<string | null>(null);
 
   const grouped = React.useMemo<ArchiveGroup[]>(() => {
     const groups = new Map<string, ArchiveGroup>();
@@ -58,8 +62,11 @@ export default function WorryArchiveView() {
 
   const handleRestore = async (worry: Worry) => {
     setBusyId(worry.id);
+    setActionError(null);
     try {
       await toggleWorry(worry);
+    } catch (err) {
+      setActionError(getErrorMessage(err, "Could not reworry item."));
     } finally {
       setBusyId(null);
     }
@@ -67,8 +74,11 @@ export default function WorryArchiveView() {
 
   const handleDelete = async (id: number) => {
     setBusyId(id);
+    setActionError(null);
     try {
       await removeWorry(id);
+    } catch (err) {
+      setActionError(getErrorMessage(err, "Could not delete worry."));
     } finally {
       setBusyId(null);
     }
@@ -278,6 +288,20 @@ export default function WorryArchiveView() {
           </Stack>
         </CardContent>
       </Card>
+
+      <Snackbar
+        open={Boolean(actionError)}
+        autoHideDuration={4000}
+        onClose={() => setActionError(null)}
+      >
+        <Alert
+          severity="error"
+          onClose={() => setActionError(null)}
+          sx={{ width: "100%", borderRadius: "12px" }}
+        >
+          {actionError}
+        </Alert>
+      </Snackbar>
     </Stack>
   );
 }

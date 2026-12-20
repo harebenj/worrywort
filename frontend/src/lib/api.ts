@@ -50,6 +50,10 @@ export class ApiError extends Error {
   }
 }
 
+export function getErrorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
 async function requestJson<T>(
   path: string,
   init?: RequestInit,
