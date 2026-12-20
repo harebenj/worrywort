@@ -184,16 +184,38 @@ export default function WorryCaptureFlow() {
                 <Typography variant="h5" component="h1" gutterBottom>
                   Take action right now
                 </Typography>
-                <Typography variant="body1" color="text.secondary" sx={{ mb: 1.5 }}>
-                  Since this is something you can address in the moment, pick the
-                  smallest concrete next step and take care of it now. Once you
-                  act, give yourself permission to let the worry go.
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  *(Soon Worrywort will also help you capture and carry out
-                  immediate actions directly from here.)*
+                <Typography variant="body1" color="text.secondary">
+                  Pick the smallest concrete next step and take care of it now.
+                  Once you act, give yourself permission to let the worry go.
                 </Typography>
               </Box>
+
+              <Box
+                sx={{
+                  p: 2,
+                  borderRadius: "12px",
+                  bgcolor: "#FAF6F7",
+                  border: "1px solid #EFE3E6",
+                }}
+              >
+                <Typography
+                  variant="caption"
+                  color="primary.dark"
+                  sx={{ fontWeight: 700, display: "block", mb: 0.5 }}
+                >
+                  Quick check before you act
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Is this a concrete 2-minute task—or an urge to check, search,
+                  or ask someone just to feel certain right now? If it’s
+                  reassurance-seeking, postpone it to your Worry Period instead.
+                </Typography>
+              </Box>
+
+              <Typography variant="caption" color="text.secondary">
+                Soon Worrywort will also help draft and carry out immediate
+                actions directly from here.
+              </Typography>
 
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                 <Button
