@@ -21,6 +21,7 @@ import Typography from "@mui/material/Typography";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ResolveWithSubWorriesDialog from "@/components/ResolveWithSubWorriesDialog";
 import { useWorryApp } from "@/components/WorryProvider";
+import PostWorryPeriodWrapUp from "@/components/worry-period/PostWorryPeriodWrapUp";
 import WorryPeriodRow from "@/components/worry-period/WorryPeriodRow";
 import WorryPeriodSecondarySections, {
   type UpcomingWorryGroup,
@@ -152,16 +153,23 @@ export default function WorryPeriodView() {
 
   const sessionStartedAt = timer.sessionStartedAt;
 
-  const sessionResolvedCount = React.useMemo(() => {
-    if (sessionStartedAt === null) return 0;
-    let count = 0;
+  const { sessionResolvedCount, sessionFadedCount } = React.useMemo(() => {
+    if (sessionStartedAt === null) {
+      return { sessionResolvedCount: 0, sessionFadedCount: 0 };
+    }
+    let resolved = 0;
+    let faded = 0;
     for (const worry of completedTodayWorries) {
       const stamp = new Date(worry.completed_at ?? worry.updated_at).getTime();
       if (!Number.isNaN(stamp) && stamp >= sessionStartedAt) {
-        count += 1;
+        if (worry.resolution_type === "faded") {
+          faded += 1;
+        } else {
+          resolved += 1;
+        }
       }
     }
-    return count;
+    return { sessionResolvedCount: resolved, sessionFadedCount: faded };
   }, [completedTodayWorries, sessionStartedAt]);
 
   const sessionBrokenDownCount = React.useMemo(() => {
@@ -179,116 +187,109 @@ export default function WorryPeriodView() {
 
   return (
     <Stack spacing={2.5}>
-      <WorryPeriodTimerCard
-        worryTime={settings.worry_time}
-        worryDurationMinutes={settings.worry_duration_minutes}
-        todayKey={schedule.todayKey}
-        sessionResolvedCount={sessionResolvedCount}
-        sessionBrokenDownCount={sessionBrokenDownCount}
-        timer={timer}
-      />
+      {timer.timerStatus === "completed" ? (
+        <PostWorryPeriodWrapUp
+          worryDurationMinutes={settings.worry_duration_minutes}
+          todayKey={schedule.todayKey}
+          pendingCount={pendingCount}
+          sessionResolvedCount={sessionResolvedCount}
+          sessionFadedCount={sessionFadedCount}
+          sessionBrokenDownCount={sessionBrokenDownCount}
+          timer={timer}
+        />
+      ) : (
+        <>
+          <WorryPeriodTimerCard
+            worryTime={settings.worry_time}
+            worryDurationMinutes={settings.worry_duration_minutes}
+            timer={timer}
+          />
 
-      {/* Active Worry List Card */}
-      <Card>
-        <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
-          <Stack spacing={2}>
-            <Stack
-              direction={{ xs: "column", sm: "row" }}
-              sx={{
-                alignItems: { xs: "stretch", sm: "center" },
-                justifyContent: "space-between",
-                gap: 1.5,
-              }}
-            >
-              <Box>
-                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                  <Typography variant="h6">To Work On</Typography>
-                  <Chip
-                    size="small"
-                    label={pendingCount}
-                    sx={{ bgcolor: "#F6E5E9", color: "#520E20" }}
-                  />
+          {/* Active Worry List Card */}
+          <Card>
+            <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+              <Stack spacing={2}>
+                <Stack
+                  direction={{ xs: "column", sm: "row" }}
+                  sx={{
+                    alignItems: { xs: "stretch", sm: "center" },
+                    justifyContent: "space-between",
+                    gap: 1.5,
+                  }}
+                >
+                  <Box>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                      <Typography variant="h6">To Work On</Typography>
+                      <Chip
+                        size="small"
+                        label={pendingCount}
+                        sx={{ bgcolor: "#F6E5E9", color: "#520E20" }}
+                      />
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      Check off simple items, or tap a worry to break it down and
+                      schedule steps.
+                    </Typography>
+                  </Box>
+
+                  <Button
+                    variant="outlined"
+                    color="primary"
+                    startIcon={<AddRoundedIcon />}
+                    onClick={() => setQuickAddOpen(true)}
+                    sx={{ alignSelf: { xs: "flex-start", sm: "auto" } }}
+                  >
+                    Add Worry
+                  </Button>
                 </Stack>
-                <Typography variant="body2" color="text.secondary">
-                  Check off simple items, or tap a worry to break it down and
-                  schedule steps.
-                </Typography>
-              </Box>
 
-              <Button
-                variant="outlined"
-                color="primary"
-                startIcon={<AddRoundedIcon />}
-                onClick={() => setQuickAddOpen(true)}
-                sx={{ alignSelf: { xs: "flex-start", sm: "auto" } }}
-              >
-                Add Worry
-              </Button>
-            </Stack>
+                <Divider />
 
-            <Divider />
-
-            {loading ? (
-              <Stack spacing={1.5}>
-                <Skeleton variant="rounded" height={64} />
-                <Skeleton variant="rounded" height={64} />
-              </Stack>
-            ) : pendingWorries.length === 0 ? (
-              <Box
-                sx={{
-                  py: 4,
-                  px: 2,
-                  textAlign: "center",
-                  bgcolor: "#FAF6F7",
-                  borderRadius: "12px",
-                  border: "1px dashed #DFB7C2",
-                }}
-              >
-                <Typography variant="body1" gutterBottom sx={{ fontWeight: 500 }}>
-                  {completedTodayCount > 0
-                    ? "All caught up for today!"
-                    : "Your active worry list is empty"}
-                </Typography>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ mb: 2 }}
-                >
-                  When worries come up during the day, postpone them from the
-                  Tracker tab so you can review them here.
-                </Typography>
-                <Button
-                  component={Link}
-                  href="/capture"
-                  variant="contained"
-                  color="primary"
-                >
-                  Log a Worry
-                </Button>
-              </Box>
-            ) : (
-              <Stack spacing={1.25}>
-                {priorityPendingWorries.map((worry) => (
-                  <WorryPeriodRow
-                    key={worry.id}
-                    worry={worry}
-                    busy={busyId === worry.id}
-                    onToggle={handleToggle}
-                  />
-                ))}
-
-                {inProgressParentWorries.length > 0 && (
-                  <>
-                    {priorityPendingWorries.length > 0 && (
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ fontWeight: 600, pt: 0.75 }}
-                      >
-                        In progress · broken into sub-worries
-                      </Typography>
-                    )}
-                    {inProgressParentWorries.map((worry) => (
+                {loading ? (
+                  <Stack spacing={1.5}>
+                    <Skeleton variant="rounded" height={64} />
+                    <Skeleton variant="rounded" height={64} />
+                  </Stack>
+                ) : pendingWorries.length === 0 ? (
+                  <Box
+                    sx={{
+                      py: 4,
+                      px: 2,
+                      textAlign: "center",
+                      bgcolor: "#FAF6F7",
+                      borderRadius: "12px",
+                      border: "1px dashed #DFB7C2",
+                    }}
+                  >
+                    <Typography
+                      variant="body1"
+                      gutterBottom
+                      sx={{ fontWeight: 500 }}
+                    >
+                      {completedTodayCount > 0
+                        ? "All caught up for today!"
+                        : "Your active worry list is empty"}
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ mb: 2 }}
+                    >
+                      When worries come up during the day, postpone them from
+                      the Tracker tab so you can review them here.
+                    </Typography>
+                    <Button
+                      component={Link}
+                      href="/capture"
+                      variant="contained"
+                      color="primary"
+                    >
+                      Log a Worry
+                    </Button>
+                  </Box>
+                ) : (
+                  <Stack spacing={1.25}>
+                    {priorityPendingWorries.map((worry) => (
                       <WorryPeriodRow
                         key={worry.id}
                         worry={worry}
@@ -296,24 +297,46 @@ export default function WorryPeriodView() {
                         onToggle={handleToggle}
                       />
                     ))}
-                  </>
+
+                    {inProgressParentWorries.length > 0 && (
+                      <>
+                        {priorityPendingWorries.length > 0 && (
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ fontWeight: 600, pt: 0.75 }}
+                          >
+                            In progress · broken into sub-worries
+                          </Typography>
+                        )}
+                        {inProgressParentWorries.map((worry) => (
+                          <WorryPeriodRow
+                            key={worry.id}
+                            worry={worry}
+                            busy={busyId === worry.id}
+                            onToggle={handleToggle}
+                          />
+                        ))}
+                      </>
+                    )}
+                  </Stack>
                 )}
               </Stack>
-            )}
-          </Stack>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
 
-      <WorryPeriodSecondarySections
-        loading={loading}
-        upcomingCount={upcomingCount}
-        upcomingGroups={upcomingGroups}
-        completedTodayCount={completedTodayCount}
-        completedTodayWorries={completedTodayWorries}
-        busyId={busyId}
-        onToggle={handleToggle}
-        onDelete={(id) => void handleDelete(id)}
-      />
+          <WorryPeriodSecondarySections
+            loading={loading}
+            upcomingCount={upcomingCount}
+            upcomingGroups={upcomingGroups}
+            completedTodayCount={completedTodayCount}
+            completedTodayWorries={completedTodayWorries}
+            busyId={busyId}
+            onToggle={handleToggle}
+            onDelete={(id) => void handleDelete(id)}
+          />
+        </>
+      )}
 
       {/* Quick Add Dialog */}
       <Dialog

@@ -9,6 +9,7 @@ Rails.application.routes.draw do
         post :suggest_sub_worries
       end
     end
+    resources :worry_period_sessions, only: [ :index, :create, :update ]
     resource :settings, only: [ :show, :update ], controller: "settings"
     resources :push_subscriptions, only: [ :index, :create ] do
       collection do

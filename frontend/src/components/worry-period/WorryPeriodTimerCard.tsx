@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
@@ -20,24 +19,17 @@ import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
 import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
 import TimerRoundedIcon from "@mui/icons-material/TimerRounded";
 import type { WorryPeriodTimerState } from "@/hooks/useWorryPeriodTimer";
-import { buildPeriodSummary } from "@/lib/periodSummary";
 import { formatCountdownMMSS, formatTime12h } from "@/lib/time";
 
 interface WorryPeriodTimerCardProps {
   worryTime: string;
   worryDurationMinutes: number;
-  todayKey: string;
-  sessionResolvedCount: number;
-  sessionBrokenDownCount: number;
   timer: WorryPeriodTimerState;
 }
 
 export default function WorryPeriodTimerCard({
   worryTime,
   worryDurationMinutes,
-  todayKey,
-  sessionResolvedCount,
-  sessionBrokenDownCount,
   timer,
 }: WorryPeriodTimerCardProps) {
   const {
@@ -48,18 +40,7 @@ export default function WorryPeriodTimerCard({
     pauseTimer,
     resetTimer,
     finishPeriod,
-    extendFiveMinutes,
   } = timer;
-
-  const periodFeedback = React.useMemo(
-    () =>
-      buildPeriodSummary(
-        sessionResolvedCount,
-        sessionBrokenDownCount,
-        todayKey || "today"
-      ),
-    [sessionResolvedCount, sessionBrokenDownCount, todayKey]
-  );
 
   return (
     <Card
@@ -158,42 +139,6 @@ export default function WorryPeriodTimerCard({
               </Tooltip>
             )}
           </Stack>
-
-          {timerStatus === "completed" && (
-            <Alert
-              severity="success"
-              sx={{ borderRadius: "12px", alignItems: "flex-start" }}
-              action={
-                <Button
-                  variant="outlined"
-                  color="success"
-                  size="small"
-                  onClick={extendFiveMinutes}
-                  sx={{
-                    flexShrink: 0,
-                    minHeight: 36,
-                    px: 1.75,
-                    whiteSpace: "nowrap",
-                    bgcolor: "rgba(255, 255, 255, 0.72)",
-                    borderColor: "rgba(46, 111, 64, 0.45)",
-                    "&:hover": {
-                      bgcolor: "#FFFFFF",
-                      borderColor: "success.main",
-                    },
-                  }}
-                >
-                  +5 min
-                </Button>
-              }
-            >
-              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                {periodFeedback.headline}
-              </Typography>
-              <Typography variant="body2" sx={{ mt: 0.25 }}>
-                {periodFeedback.encouragement}
-              </Typography>
-            </Alert>
-          )}
 
           <Stack
             direction="row"

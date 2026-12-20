@@ -1,3 +1,48 @@
+export interface GroundingActivity {
+  id: string;
+  title: string;
+  description: string;
+}
+
+export const GROUNDING_ACTIVITIES: readonly GroundingActivity[] = [
+  {
+    id: "walk",
+    title: "Go for a short walk",
+    description:
+      "Step outside or move around for 5–10 minutes without checking your phone.",
+  },
+  {
+    id: "breathe",
+    title: "5-minute breathing or meditation",
+    description:
+      "Slow your exhale or try a short guided meditation to settle your nervous system.",
+  },
+  {
+    id: "drink",
+    title: "Make tea, water, or a snack",
+    description:
+      "Focus on the warmth, aroma, and taste for a simple sensory reset.",
+  },
+  {
+    id: "media",
+    title: "Put on music, a show, or a book",
+    description:
+      "Give your attention something enjoyable and absorbing to latch onto.",
+  },
+  {
+    id: "connect",
+    title: "Connect with someone",
+    description:
+      "Text or chat with a friend or family member about everyday life—unrelated to worries.",
+  },
+  {
+    id: "stretch",
+    title: "Stretch or tidy one small spot",
+    description:
+      "Do a gentle physical reset to mark the transition back into your day.",
+  },
+] as const;
+
 export const ENCOURAGEMENT_MESSAGES_WITH_PROGRESS = [
   "Way to go! Putting boundaries around worry time takes real practice.",
   "Nice work—anything still on your list can wait safely until tomorrow.",
@@ -23,51 +68,85 @@ export function pickDailyIndex(dateKey: string, length: number): number {
   return hash % length;
 }
 
+function joinClauses(clauses: string[]): string {
+  if (clauses.length === 0) return "";
+  if (clauses.length === 1) return clauses[0];
+  if (clauses.length === 2) return `${clauses[0]} and ${clauses[1]}`;
+  return `${clauses.slice(0, -1).join(", ")}, and ${clauses[clauses.length - 1]}`;
+}
+
 export function buildPeriodSummary(
   resolvedCount: number,
   brokenDownCount: number,
-  dateKey: string
+  dateKey: string,
+  fadedCount = 0
 ): { headline: string; encouragement: string } {
-  const resolvedLabel =
-    resolvedCount === 1 ? "1 worry" : `${resolvedCount} worries`;
-  const brokenLabel =
-    brokenDownCount === 1 ? "1 worry" : `${brokenDownCount} worries`;
+  const hasAnyProgress =
+    resolvedCount > 0 || fadedCount > 0 || brokenDownCount > 0;
 
-  if (resolvedCount > 0 && brokenDownCount > 0) {
+  if (!hasAnyProgress) {
     return {
-      headline: `You resolved ${resolvedLabel} and broke down ${brokenDownCount} into smaller steps!`,
+      headline: "You completed today’s Worry Period!",
       encouragement:
-        ENCOURAGEMENT_MESSAGES_WITH_PROGRESS[
-          pickDailyIndex(dateKey, ENCOURAGEMENT_MESSAGES_WITH_PROGRESS.length)
+        ENCOURAGEMENT_MESSAGES_QUIET[
+          pickDailyIndex(dateKey, ENCOURAGEMENT_MESSAGES_QUIET.length)
         ],
     };
   }
 
+  const encouragement =
+    ENCOURAGEMENT_MESSAGES_WITH_PROGRESS[
+      pickDailyIndex(dateKey, ENCOURAGEMENT_MESSAGES_WITH_PROGRESS.length)
+    ];
+
+  if (fadedCount === 0 && resolvedCount > 0 && brokenDownCount === 0) {
+    const label = resolvedCount === 1 ? "1 worry" : `${resolvedCount} worries`;
+    return {
+      headline: `You resolved ${label} today!`,
+      encouragement,
+    };
+  }
+
+  if (fadedCount === 0 && resolvedCount === 0 && brokenDownCount > 0) {
+    const label =
+      brokenDownCount === 1 ? "1 worry" : `${brokenDownCount} worries`;
+    return {
+      headline: `You broke down ${label} into smaller steps today!`,
+      encouragement,
+    };
+  }
+
+  const clauses: string[] = [];
   if (resolvedCount > 0) {
-    return {
-      headline: `You resolved ${resolvedLabel} today!`,
-      encouragement:
-        ENCOURAGEMENT_MESSAGES_WITH_PROGRESS[
-          pickDailyIndex(dateKey, ENCOURAGEMENT_MESSAGES_WITH_PROGRESS.length)
-        ],
-    };
+    clauses.push(
+      `resolved ${resolvedCount === 1 ? "1 worry" : `${resolvedCount} worries`}`
+    );
   }
-
+  if (fadedCount > 0) {
+    const fadedNoun =
+      resolvedCount > 0
+        ? fadedCount === 1
+          ? "1"
+          : `${fadedCount}`
+        : fadedCount === 1
+          ? "1 worry"
+          : `${fadedCount} worries`;
+    clauses.push(
+      `noticed ${fadedNoun} faded on ${fadedCount === 1 ? "its" : "their"} own`
+    );
+  }
   if (brokenDownCount > 0) {
-    return {
-      headline: `You broke down ${brokenLabel} into smaller steps today!`,
-      encouragement:
-        ENCOURAGEMENT_MESSAGES_WITH_PROGRESS[
-          pickDailyIndex(dateKey, ENCOURAGEMENT_MESSAGES_WITH_PROGRESS.length)
-        ],
-    };
+    clauses.push(
+      resolvedCount > 0 || fadedCount > 0
+        ? `broke down ${brokenDownCount} into smaller steps`
+        : `broke down ${
+            brokenDownCount === 1 ? "1 worry" : `${brokenDownCount} worries`
+          } into smaller steps`
+    );
   }
 
   return {
-    headline: "You completed today’s Worry Period!",
-    encouragement:
-      ENCOURAGEMENT_MESSAGES_QUIET[
-        pickDailyIndex(dateKey, ENCOURAGEMENT_MESSAGES_QUIET.length)
-      ],
+    headline: `You ${joinClauses(clauses)}!`,
+    encouragement,
   };
 }

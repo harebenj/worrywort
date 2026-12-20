@@ -7,6 +7,8 @@ export interface StoredTimerState {
   endAt: number | null;
   startedAt?: number;
   dateKey?: string;
+  sessionId?: number | null;
+  groundingActivity?: string | null;
 }
 
 export function getLocalTodayKey(date: Date = new Date()): string {

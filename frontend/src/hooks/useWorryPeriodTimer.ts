@@ -16,6 +16,12 @@ export interface WorryPeriodTimerState {
   remainingSeconds: number;
   progressPercent: number;
   sessionStartedAt: number | null;
+  sessionId: number | null;
+  groundingActivity: string | null;
+  setSessionMetadata: (meta: {
+    sessionId?: number | null;
+    groundingActivity?: string | null;
+  }) => void;
   startOrResumeTimer: () => void;
   pauseTimer: () => void;
   resetTimer: () => void;
@@ -133,6 +139,8 @@ export function useWorryPeriodTimer(
       endAt: null,
       startedAt: storedTimer?.startedAt ?? Date.now(),
       dateKey: todayKey || getLocalTodayKey(),
+      sessionId: storedTimer?.sessionId ?? null,
+      groundingActivity: storedTimer?.groundingActivity ?? null,
     });
   }, [sessionTotalSeconds, remainingSeconds, storedTimer, todayKey]);
 
@@ -150,6 +158,8 @@ export function useWorryPeriodTimer(
       endAt: null,
       startedAt: storedTimer?.startedAt ?? now,
       dateKey: todayKey || getLocalTodayKey(),
+      sessionId: storedTimer?.sessionId ?? null,
+      groundingActivity: storedTimer?.groundingActivity ?? null,
     });
   }, [sessionTotalSeconds, storedTimer, todayKey]);
 
@@ -164,8 +174,25 @@ export function useWorryPeriodTimer(
       endAt: now + extra * 1000,
       startedAt: storedTimer?.startedAt ?? now,
       dateKey: todayKey || getLocalTodayKey(),
+      sessionId: storedTimer?.sessionId ?? null,
+      groundingActivity: storedTimer?.groundingActivity ?? null,
     });
   }, [sessionTotalSeconds, storedTimer, todayKey]);
+
+  const setSessionMetadata = React.useCallback(
+    (meta: { sessionId?: number | null; groundingActivity?: string | null }) => {
+      const latest = getTimerSnapshot();
+      if (!latest) return;
+      writeTimerState({
+        ...latest,
+        ...(meta.sessionId !== undefined ? { sessionId: meta.sessionId } : {}),
+        ...(meta.groundingActivity !== undefined
+          ? { groundingActivity: meta.groundingActivity }
+          : {}),
+      });
+    },
+    []
+  );
 
   const progressPercent =
     sessionTotalSeconds > 0
@@ -184,6 +211,9 @@ export function useWorryPeriodTimer(
     remainingSeconds,
     progressPercent,
     sessionStartedAt: storedTimer?.startedAt ?? null,
+    sessionId: storedTimer?.sessionId ?? null,
+    groundingActivity: storedTimer?.groundingActivity ?? null,
+    setSessionMetadata,
     startOrResumeTimer,
     pauseTimer,
     resetTimer,

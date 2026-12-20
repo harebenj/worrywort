@@ -59,3 +59,16 @@ export interface WorrySettings {
   push_enabled: boolean;
   updated_at: string;
 }
+
+export interface WorryPeriodSession {
+  id: number;
+  session_date: string;
+  duration_minutes: number;
+  resolved_count: number;
+  faded_count: number;
+  broken_down_count: number;
+  grounding_activity: string | null;
+  completed_at: string;
+  created_at: string;
+  updated_at: string;
+}

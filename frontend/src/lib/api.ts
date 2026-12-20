@@ -4,6 +4,7 @@ import type {
   User,
   Worry,
   WorryCategory,
+  WorryPeriodSession,
   WorryResolutionType,
   WorrySettings,
   WorryStatus,
@@ -282,4 +283,44 @@ export async function suggestSubWorries(
     }
   );
   return data.suggestions;
+}
+
+export async function createWorryPeriodSession(payload: {
+  session_date?: string;
+  duration_minutes: number;
+  resolved_count: number;
+  faded_count: number;
+  broken_down_count: number;
+  grounding_activity?: string | null;
+  completed_at?: string;
+}): Promise<WorryPeriodSession> {
+  const data = await requestJson<{ session: WorryPeriodSession }>(
+    "/worry_period_sessions",
+    {
+      method: "POST",
+      body: JSON.stringify({ worry_period_session: payload }),
+    }
+  );
+  return data.session;
+}
+
+export async function updateWorryPeriodSession(
+  id: number,
+  updates: {
+    duration_minutes?: number;
+    resolved_count?: number;
+    faded_count?: number;
+    broken_down_count?: number;
+    grounding_activity?: string | null;
+    completed_at?: string;
+  }
+): Promise<WorryPeriodSession> {
+  const data = await requestJson<{ session: WorryPeriodSession }>(
+    `/worry_period_sessions/${id}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ worry_period_session: updates }),
+    }
+  );
+  return data.session;
 }

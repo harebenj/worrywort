@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_130500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_133400) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -67,6 +67,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_130500) do
     t.index ["user_id"], name: "index_worries_on_user_id"
   end
 
+  create_table "worry_period_sessions", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.date "session_date", null: false
+    t.integer "duration_minutes", default: 30, null: false
+    t.integer "resolved_count", default: 0, null: false
+    t.integer "faded_count", default: 0, null: false
+    t.integer "broken_down_count", default: 0, null: false
+    t.string "grounding_activity"
+    t.datetime "completed_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "completed_at"], name: "index_worry_period_sessions_on_user_id_and_completed_at"
+    t.index ["user_id", "session_date"], name: "index_worry_period_sessions_on_user_id_and_session_date"
+    t.index ["user_id"], name: "index_worry_period_sessions_on_user_id"
+  end
+
   create_table "worry_settings", force: :cascade do |t|
     t.string "worry_time", default: "18:00", null: false
     t.integer "worry_duration_minutes", default: 30, null: false
@@ -83,5 +99,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_130500) do
   add_foreign_key "sessions", "users"
   add_foreign_key "worries", "users"
   add_foreign_key "worries", "worries", column: "parent_id", on_delete: :restrict
+  add_foreign_key "worry_period_sessions", "users"
   add_foreign_key "worry_settings", "users"
 end
