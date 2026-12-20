@@ -26,7 +26,10 @@ import NotesRoundedIcon from "@mui/icons-material/NotesRounded";
 import PsychologyRoundedIcon from "@mui/icons-material/PsychologyRounded";
 import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
 import SpaRoundedIcon from "@mui/icons-material/SpaRounded";
+import SpeedRoundedIcon from "@mui/icons-material/SpeedRounded";
 import DatePickerField from "@/components/DatePickerField";
+import IntensityPicker from "@/components/IntensityPicker";
+import DistressSkillsCallout from "@/components/worry-detail/DistressSkillsCallout";
 import { formatScheduledDateLabel } from "@/lib/time";
 import type { Worry, WorryCategory } from "@/lib/types";
 
@@ -57,6 +60,7 @@ interface WorryMainCardProps {
   onSaveNotes: (notes: string | null) => Promise<boolean>;
   onScheduleChange: (scheduledFor: string | null) => Promise<void>;
   onCategoryChange: (category: WorryCategory) => Promise<void>;
+  onReviewIntensityChange: (intensity: number | null) => Promise<void>;
 }
 
 export default function WorryMainCard({
@@ -74,6 +78,7 @@ export default function WorryMainCard({
   onSaveNotes,
   onScheduleChange,
   onCategoryChange,
+  onReviewIntensityChange,
 }: WorryMainCardProps) {
   const [editingTitle, setEditingTitle] = React.useState(false);
   const [titleDraft, setTitleDraft] = React.useState(worry.content);
@@ -88,6 +93,12 @@ export default function WorryMainCard({
   const currentNotes = notesDraft ?? worry.notes ?? "";
   const notesDirty =
     notesDraft !== null && notesDraft !== (worry.notes ?? "");
+
+  const activeIntensity = worry.review_intensity ?? worry.initial_intensity;
+  const intensityDelta =
+    worry.initial_intensity !== null && worry.review_intensity !== null
+      ? worry.initial_intensity - worry.review_intensity
+      : null;
 
   const handleConfirmTitle = async () => {
     const trimmed = titleDraft.trim();
@@ -246,11 +257,98 @@ export default function WorryMainCard({
                 >
                   Reworry
                 </Button>
+                {(worry.initial_intensity !== null ||
+                  worry.review_intensity !== null) && (
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    label={
+                      worry.initial_intensity !== null &&
+                      worry.review_intensity !== null
+                        ? `Intensity ${worry.initial_intensity}/10 → ${worry.review_intensity}/10`
+                        : worry.review_intensity !== null
+                          ? `Intensity ${worry.review_intensity}/10`
+                          : `Captured at ${worry.initial_intensity}/10`
+                    }
+                  />
+                )}
               </Stack>
             )}
           </Stack>
 
           <Divider />
+
+          {/* Intensity Check-In & High-Distress DBT Callout */}
+          {!isCompleted && (
+            <Stack spacing={1.5}>
+              <Stack
+                direction="row"
+                spacing={1}
+                useFlexGap
+                sx={{
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                }}
+              >
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                  <SpeedRoundedIcon fontSize="small" color="primary" />
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                    Intensity Check-In
+                  </Typography>
+                </Stack>
+
+                <Stack
+                  direction="row"
+                  spacing={0.75}
+                  useFlexGap
+                  sx={{ flexWrap: "wrap", alignItems: "center" }}
+                >
+                  {worry.initial_intensity !== null && (
+                    <Chip
+                      size="small"
+                      label={`At capture: ${worry.initial_intensity}/10`}
+                      sx={{
+                        height: 22,
+                        fontSize: "0.72rem",
+                        bgcolor: "#F6E5E9",
+                        color: "#520E20",
+                        fontWeight: 600,
+                      }}
+                    />
+                  )}
+                  {intensityDelta !== null && intensityDelta > 0 && (
+                    <Chip
+                      size="small"
+                      label={`↓ Dropped ${intensityDelta}`}
+                      sx={{
+                        height: 22,
+                        fontSize: "0.72rem",
+                        bgcolor: "#E3EFE6",
+                        color: "#1E4D2B",
+                        fontWeight: 600,
+                      }}
+                    />
+                  )}
+                </Stack>
+              </Stack>
+
+              <IntensityPicker
+                label={
+                  worry.initial_intensity !== null
+                    ? "How intense does it feel right now? (Optional)"
+                    : "How intense does this feel right now? (Optional)"
+                }
+                value={worry.review_intensity}
+                referenceValue={worry.initial_intensity}
+                onChange={(val) => void onReviewIntensityChange(val)}
+              />
+
+              {activeIntensity !== null && activeIntensity >= 7 && (
+                <DistressSkillsCallout intensity={activeIntensity} />
+              )}
+            </Stack>
+          )}
 
           {/* Quick Check: Did this worry fade on its own? */}
           {!isCompleted && (
@@ -304,7 +402,7 @@ export default function WorryMainCard({
             </Box>
           )}
 
-          {/* Step 1: Worry Type (Actionable vs Hypothetical) */}
+          {/* Worry Type (Actionable vs Hypothetical) */}
           <Box
             sx={
               worry.category === null
@@ -325,7 +423,7 @@ export default function WorryMainCard({
               <PsychologyRoundedIcon fontSize="small" color="primary" />
               <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
                 {worry.category === null
-                  ? "Step 1 · Is this actionable or hypothetical?"
+                  ? "Is this actionable or hypothetical?"
                   : "Worry Type"}
               </Typography>
             </Stack>

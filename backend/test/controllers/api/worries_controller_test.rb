@@ -23,13 +23,15 @@ class Api::WorriesControllerTest < ActionDispatch::IntegrationTest
 
   test "creates, lists, shows, updates, and restricts deleting parents with sub-worries" do
     post "/api/worries",
-      params: { worry: { content: "I won't be ready for my wedding", notes: "Focus on one vendor per week" } },
+      params: { worry: { content: "I won't be ready for my wedding", notes: "Focus on one vendor per week", initial_intensity: 8 } },
       headers: { "Authorization" => "Bearer #{@token}" },
       as: :json
     assert_response :created
     parent = response.parsed_body["worry"]
     assert_equal "I won't be ready for my wedding", parent["content"]
     assert_equal "Focus on one vendor per week", parent["notes"]
+    assert_equal 8, parent["initial_intensity"]
+    assert_nil parent["review_intensity"]
     assert_equal "pending", parent["status"]
 
     post "/api/worries",

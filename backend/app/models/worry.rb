@@ -19,6 +19,9 @@ class Worry < ApplicationRecord
   validates :resolution_type, inclusion: { in: RESOLUTION_TYPES }, allow_nil: true
   validates :category, inclusion: { in: CATEGORIES }, allow_nil: true
   validates :action_type, inclusion: { in: ACTION_TYPES }, allow_nil: true
+  validates :initial_intensity, :review_intensity,
+            numericality: { only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 10 },
+            allow_nil: true
   validate :valid_parent_relationship
 
   before_save :sync_completed_at

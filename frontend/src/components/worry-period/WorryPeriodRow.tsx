@@ -138,6 +138,20 @@ export default function WorryPeriodRow({
             />
           )}
 
+          {(worry.review_intensity ?? worry.initial_intensity) !== null && (
+            <Chip
+              size="small"
+              label={
+                worry.initial_intensity !== null &&
+                worry.review_intensity !== null
+                  ? `${worry.initial_intensity}→${worry.review_intensity}/10`
+                  : `${worry.review_intensity ?? worry.initial_intensity}/10`
+              }
+              variant="outlined"
+              sx={{ height: 20, fontSize: "0.7rem" }}
+            />
+          )}
+
           {isInProgressParent && (
             <>
               <Chip

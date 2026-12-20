@@ -16,6 +16,7 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import BoltRoundedIcon from "@mui/icons-material/BoltRounded";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import EventNoteRoundedIcon from "@mui/icons-material/EventNoteRounded";
+import IntensityPicker from "@/components/IntensityPicker";
 import { useWorryApp } from "@/components/WorryProvider";
 import { formatTime12h } from "@/lib/time";
 
@@ -25,7 +26,13 @@ export default function WorryCaptureFlow() {
   const { addWorry, settings } = useWorryApp();
   const [step, setStep] = React.useState<CaptureStep>("triage");
   const [worryText, setWorryText] = React.useState("");
+  const [initialIntensity, setInitialIntensity] = React.useState<number | null>(
+    null
+  );
   const [savedText, setSavedText] = React.useState("");
+  const [savedIntensity, setSavedIntensity] = React.useState<number | null>(
+    null
+  );
   const [submitting, setSubmitting] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
 
@@ -40,9 +47,14 @@ export default function WorryCaptureFlow() {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      await addWorry(trimmed);
+      await addWorry({
+        content: trimmed,
+        initial_intensity: initialIntensity,
+      });
       setSavedText(trimmed);
+      setSavedIntensity(initialIntensity);
       setWorryText("");
+      setInitialIntensity(null);
       setStep("saved");
     } catch (err) {
       setSubmitError(
@@ -55,7 +67,9 @@ export default function WorryCaptureFlow() {
 
   const resetFlow = React.useCallback(() => {
     setWorryText("");
+    setInitialIntensity(null);
     setSavedText("");
+    setSavedIntensity(null);
     setSubmitError(null);
     setSubmitting(false);
     setStep("triage");
@@ -280,6 +294,22 @@ export default function WorryCaptureFlow() {
                   helperText={`${worryText.length}/2000 characters`}
                 />
 
+                <Box
+                  sx={{
+                    p: 1.75,
+                    borderRadius: "12px",
+                    bgcolor: "#FAF6F7",
+                    border: "1px solid #EFE3E6",
+                  }}
+                >
+                  <IntensityPicker
+                    label="How intense does this feel right now? (Optional)"
+                    value={initialIntensity}
+                    disabled={submitting}
+                    onChange={setInitialIntensity}
+                  />
+                </Box>
+
                 <Stack
                   direction={{ xs: "column-reverse", sm: "row" }}
                   spacing={1.5}
@@ -339,6 +369,15 @@ export default function WorryCaptureFlow() {
                 <Typography variant="body1" sx={{ fontWeight: 500 }}>
                   “{savedText}”
                 </Typography>
+                {savedIntensity !== null && (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: "block", mt: 0.5 }}
+                  >
+                    Recorded at {savedIntensity}/10 intensity
+                  </Typography>
+                )}
               </Box>
 
               <Typography variant="body1" color="text.secondary">

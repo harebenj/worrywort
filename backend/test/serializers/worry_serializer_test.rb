@@ -10,7 +10,9 @@ class WorrySerializerTest < ActiveSupport::TestCase
     @parent = @user.worries.create!(
       content: "Plan upcoming move",
       notes: "Start packing non-essentials",
-      scheduled_for: Date.new(2026, 12, 22)
+      scheduled_for: Date.new(2026, 12, 22),
+      initial_intensity: 8,
+      review_intensity: 4
     )
     @done_child = @user.worries.create!(
       content: "Order boxes",
@@ -31,6 +33,8 @@ class WorrySerializerTest < ActiveSupport::TestCase
     assert_equal @parent.id, result[:id]
     assert_equal "Plan upcoming move", result[:content]
     assert_equal "2026-12-22", result[:scheduled_for]
+    assert_equal 8, result[:initial_intensity]
+    assert_equal 4, result[:review_intensity]
     assert_nil result[:resolution_type]
     assert_nil result[:parent]
     assert_equal({ total: 2, completed: 1, pending: 1 }, result[:sub_worry_counts])

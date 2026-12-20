@@ -58,6 +58,17 @@ class WorryTest < ActiveSupport::TestCase
     worry.category = nil
     worry.action_type = "invalid_action"
     assert_not worry.valid?
+
+    worry.action_type = nil
+    worry.initial_intensity = 8
+    worry.review_intensity = 3
+    assert worry.valid?
+
+    worry.initial_intensity = 0
+    assert_not worry.valid?
+
+    worry.initial_intensity = 11
+    assert_not worry.valid?
   end
 
   test "restricts deleting parent with sub-worries and orphans pending sub-worries on completion" do

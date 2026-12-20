@@ -26,6 +26,8 @@ class WorrySerializer
       scheduled_for: @worry.scheduled_for&.iso8601,
       notes: @worry.notes,
       action_type: @worry.action_type,
+      initial_intensity: @worry.initial_intensity,
+      review_intensity: @worry.review_intensity,
       completed_at: @worry.completed_at,
       created_at: @worry.created_at,
       updated_at: @worry.updated_at,

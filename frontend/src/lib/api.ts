@@ -161,6 +161,8 @@ export async function createWorry(payload: {
   parent_id?: number | null;
   scheduled_for?: string | null;
   notes?: string | null;
+  initial_intensity?: number | null;
+  review_intensity?: number | null;
 }): Promise<Worry> {
   const data = await requestJson<{ worry: Worry }>("/worries", {
     method: "POST",
@@ -179,6 +181,8 @@ export async function updateWorry(
     scheduled_for?: string | null;
     notes?: string | null;
     parent_id?: number | null;
+    initial_intensity?: number | null;
+    review_intensity?: number | null;
   }
 ): Promise<Worry> {
   const data = await requestJson<{ worry: Worry }>(`/worries/${id}`, {

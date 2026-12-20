@@ -43,6 +43,8 @@ interface CreateWorryInput {
   parent_id?: number | null;
   scheduled_for?: string | null;
   notes?: string | null;
+  initial_intensity?: number | null;
+  review_intensity?: number | null;
 }
 
 interface UpdateWorryInput {
@@ -52,6 +54,8 @@ interface UpdateWorryInput {
   category?: WorryCategory;
   scheduled_for?: string | null;
   notes?: string | null;
+  initial_intensity?: number | null;
+  review_intensity?: number | null;
 }
 
 interface WorryContextValue {

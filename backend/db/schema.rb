@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_133400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_134700) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -60,6 +60,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_133400) do
     t.text "notes"
     t.string "action_type"
     t.string "resolution_type"
+    t.integer "initial_intensity"
+    t.integer "review_intensity"
     t.index ["created_at"], name: "index_worries_on_created_at"
     t.index ["parent_id"], name: "index_worries_on_parent_id"
     t.index ["status"], name: "index_worries_on_status"

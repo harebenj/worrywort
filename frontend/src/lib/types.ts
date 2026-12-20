@@ -43,6 +43,8 @@ export interface Worry {
   scheduled_for: string | null;
   notes: string | null;
   action_type: WorryActionType;
+  initial_intensity: number | null;
+  review_intensity: number | null;
   completed_at: string | null;
   created_at: string;
   updated_at: string;

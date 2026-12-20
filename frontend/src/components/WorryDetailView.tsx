@@ -232,6 +232,30 @@ export default function WorryDetailView() {
     }
   };
 
+  const handleReviewIntensityChange = async (reviewIntensity: number | null) => {
+    if (!worry) return;
+    const previousReview = worry.review_intensity;
+    setActionError(null);
+    setWorry((prev) =>
+      prev ? { ...prev, review_intensity: reviewIntensity } : prev
+    );
+    try {
+      const updated = await patchWorry(worry.id, {
+        review_intensity: reviewIntensity,
+      });
+      setWorry((prev) =>
+        prev ? { ...updated, sub_worries: prev.sub_worries } : prev
+      );
+    } catch (err) {
+      setWorry((prev) =>
+        prev ? { ...prev, review_intensity: previousReview } : prev
+      );
+      setActionError(
+        getErrorMessage(err, "Could not update intensity rating.")
+      );
+    }
+  };
+
   const handleDeleteMain = async () => {
     if (!worry) return;
     setBusy(true);
@@ -387,6 +411,7 @@ export default function WorryDetailView() {
         onSaveNotes={handleSaveNotes}
         onScheduleChange={handleScheduleChange}
         onCategoryChange={handleCategoryChange}
+        onReviewIntensityChange={handleReviewIntensityChange}
       />
 
       {(worry.category === "actionable" || subWorries.length > 0) && (
