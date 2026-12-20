@@ -5,6 +5,7 @@ export interface StoredTimerState {
   durationSeconds: number;
   remainingSeconds: number;
   endAt: number | null;
+  startedAt?: number;
   dateKey?: string;
 }
 
@@ -86,11 +87,13 @@ export function writeTimerState(next: StoredTimerState | null): void {
 
 export function startNewWorryPeriodTimer(durationMinutes: number): void {
   const durationSeconds = Math.max(1, durationMinutes) * 60;
+  const now = Date.now();
   writeTimerState({
     status: "running",
     durationSeconds,
     remainingSeconds: durationSeconds,
-    endAt: Date.now() + durationSeconds * 1000,
+    endAt: now + durationSeconds * 1000,
+    startedAt: now,
     dateKey: getLocalTodayKey(),
   });
 }

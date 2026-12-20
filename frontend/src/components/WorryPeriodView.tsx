@@ -44,7 +44,6 @@ import {
   formatCountdownMMSS,
   formatScheduledDateLabel,
   formatTime12h,
-  isOnOrAfterLocalDayStart,
 } from "@/lib/time";
 import {
   getLocalTodayKey,
@@ -142,7 +141,6 @@ export default function WorryPeriodView() {
     completedTodayCount,
     settings,
     loading,
-    now,
     schedule,
     addWorry,
     toggleWorry,
@@ -234,21 +232,19 @@ export default function WorryPeriodView() {
   }, [storedTimer, remainingSeconds]);
 
   const startOrResumeTimer = () => {
-    const baseSeconds =
-      timerStatus === "idle" || timerStatus === "completed"
-        ? configuredSeconds
-        : remainingSeconds;
-    const total =
-      timerStatus === "idle" || timerStatus === "completed"
-        ? configuredSeconds
-        : sessionTotalSeconds;
+    const isFreshSession =
+      timerStatus === "idle" || timerStatus === "completed";
+    const baseSeconds = isFreshSession ? configuredSeconds : remainingSeconds;
+    const total = isFreshSession ? configuredSeconds : sessionTotalSeconds;
     const now = Date.now();
+    const startedAt = isFreshSession ? now : storedTimer?.startedAt ?? now;
     setNowMs(now);
     writeTimerState({
       status: "running",
       durationSeconds: total,
       remainingSeconds: baseSeconds,
       endAt: now + baseSeconds * 1000,
+      startedAt,
       dateKey: schedule.todayKey || getLocalTodayKey(),
     });
   };
@@ -259,6 +255,7 @@ export default function WorryPeriodView() {
       durationSeconds: sessionTotalSeconds,
       remainingSeconds,
       endAt: null,
+      startedAt: storedTimer?.startedAt ?? Date.now(),
       dateKey: schedule.todayKey || getLocalTodayKey(),
     });
   };
@@ -268,12 +265,14 @@ export default function WorryPeriodView() {
   };
 
   const finishPeriod = () => {
-    setNowMs(Date.now());
+    const now = Date.now();
+    setNowMs(now);
     writeTimerState({
       status: "completed",
       durationSeconds: sessionTotalSeconds,
       remainingSeconds: 0,
       endAt: null,
+      startedAt: storedTimer?.startedAt ?? now,
       dateKey: schedule.todayKey || getLocalTodayKey(),
     });
   };
@@ -287,6 +286,7 @@ export default function WorryPeriodView() {
       durationSeconds: sessionTotalSeconds + extra,
       remainingSeconds: extra,
       endAt: now + extra * 1000,
+      startedAt: storedTimer?.startedAt ?? now,
       dateKey: schedule.todayKey || getLocalTodayKey(),
     });
   };
@@ -382,28 +382,41 @@ export default function WorryPeriodView() {
     return Array.from(groups.values());
   }, [upcomingWorries, schedule.todayKey]);
 
-  const brokenDownTodayCount = React.useMemo(() => {
-    if (!now) return 0;
+  const sessionStartedAt = storedTimer?.startedAt ?? null;
+
+  const sessionResolvedCount = React.useMemo(() => {
+    if (sessionStartedAt === null) return 0;
+    let count = 0;
+    for (const worry of completedTodayWorries) {
+      const stamp = new Date(worry.completed_at ?? worry.updated_at).getTime();
+      if (!Number.isNaN(stamp) && stamp >= sessionStartedAt) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [completedTodayWorries, sessionStartedAt]);
+
+  const sessionBrokenDownCount = React.useMemo(() => {
+    if (sessionStartedAt === null) return 0;
     const parentIds = new Set<number>();
     for (const worry of worries) {
-      if (
-        worry.parent_id !== null &&
-        isOnOrAfterLocalDayStart(worry.created_at, now)
-      ) {
+      if (worry.parent_id === null) continue;
+      const created = new Date(worry.created_at).getTime();
+      if (!Number.isNaN(created) && created >= sessionStartedAt) {
         parentIds.add(worry.parent_id);
       }
     }
     return parentIds.size;
-  }, [worries, now]);
+  }, [worries, sessionStartedAt]);
 
   const periodFeedback = React.useMemo(
     () =>
       buildPeriodSummary(
-        completedTodayCount,
-        brokenDownTodayCount,
+        sessionResolvedCount,
+        sessionBrokenDownCount,
         schedule.todayKey || "today"
       ),
-    [completedTodayCount, brokenDownTodayCount, schedule.todayKey]
+    [sessionResolvedCount, sessionBrokenDownCount, schedule.todayKey]
   );
 
   const renderActiveRow = (worry: Worry) => {
@@ -604,18 +617,34 @@ export default function WorryPeriodView() {
               </Typography>
             </Box>
 
-            <LinearProgress
-              variant="determinate"
-              value={progressPercent}
-              sx={{
-                height: 8,
-                borderRadius: 999,
-                bgcolor: "#F3E4E8",
-                "& .MuiLinearProgress-bar": {
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <LinearProgress
+                variant="determinate"
+                value={progressPercent}
+                sx={{
+                  flex: 1,
+                  height: 8,
                   borderRadius: 999,
-                },
-              }}
-            />
+                  bgcolor: "#F3E4E8",
+                  "& .MuiLinearProgress-bar": {
+                    borderRadius: 999,
+                  },
+                }}
+              />
+              {timerStatus !== "idle" && (
+                <Tooltip title="Reset timer">
+                  <IconButton
+                    size="small"
+                    color="primary"
+                    aria-label="Reset timer"
+                    onClick={resetTimer}
+                    sx={{ flexShrink: 0 }}
+                  >
+                    <ReplayRoundedIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Stack>
 
             {timerStatus === "completed" && (
               <Alert
@@ -623,10 +652,22 @@ export default function WorryPeriodView() {
                 sx={{ borderRadius: "12px", alignItems: "flex-start" }}
                 action={
                   <Button
-                    color="inherit"
+                    variant="outlined"
+                    color="success"
                     size="small"
                     onClick={extendFiveMinutes}
-                    sx={{ flexShrink: 0 }}
+                    sx={{
+                      flexShrink: 0,
+                      minHeight: 36,
+                      px: 1.75,
+                      whiteSpace: "nowrap",
+                      bgcolor: "rgba(255, 255, 255, 0.72)",
+                      borderColor: "rgba(46, 111, 64, 0.45)",
+                      "&:hover": {
+                        bgcolor: "#FFFFFF",
+                        borderColor: "success.main",
+                      },
+                    }}
                   >
                     +5 min
                   </Button>
@@ -681,17 +722,6 @@ export default function WorryPeriodView() {
                   onClick={finishPeriod}
                 >
                   Finish Period
-                </Button>
-              )}
-
-              {timerStatus !== "idle" && (
-                <Button
-                  variant="outlined"
-                  color="primary"
-                  startIcon={<ReplayRoundedIcon />}
-                  onClick={resetTimer}
-                >
-                  Reset
                 </Button>
               )}
             </Stack>
