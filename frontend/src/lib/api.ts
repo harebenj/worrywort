@@ -301,6 +301,15 @@ export async function findSimilarWorries(
   );
 }
 
+export async function fetchWorryPeriodSessions(): Promise<
+  WorryPeriodSession[]
+> {
+  const data = await requestJson<{ sessions: WorryPeriodSession[] }>(
+    "/worry_period_sessions"
+  );
+  return data.sessions;
+}
+
 export async function createWorryPeriodSession(payload: {
   session_date?: string;
   duration_minutes: number;

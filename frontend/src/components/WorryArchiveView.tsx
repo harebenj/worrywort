@@ -23,9 +23,10 @@ import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
 import { useWorryApp } from "@/components/WorryProvider";
-import { getErrorMessage } from "@/lib/api";
+import { computeArchiveInsights } from "@/lib/archiveInsights";
+import { fetchWorryPeriodSessions, getErrorMessage } from "@/lib/api";
 import { formatArchiveDayHeading, getLocalDayKey } from "@/lib/time";
-import type { Worry } from "@/lib/types";
+import type { Worry, WorryPeriodSession } from "@/lib/types";
 
 interface ArchiveGroup {
   dayKey: string;
@@ -34,10 +35,81 @@ interface ArchiveGroup {
 }
 
 export default function WorryArchiveView() {
-  const { archivedWorries, loading, now, toggleWorry, removeWorry } =
+  const { worries, archivedWorries, loading, now, toggleWorry, removeWorry } =
     useWorryApp();
+  const [sessions, setSessions] = React.useState<WorryPeriodSession[]>([]);
   const [busyId, setBusyId] = React.useState<number | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    fetchWorryPeriodSessions()
+      .then((loaded) => {
+        if (active) {
+          setSessions(loaded);
+        }
+      })
+      .catch(() => {
+        // Non-blocking: archive list remains usable without session stats
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const insights = React.useMemo(
+    () => computeArchiveInsights(worries, sessions),
+    [worries, sessions]
+  );
+
+  const summaryStats = React.useMemo(
+    () => [
+      {
+        label: "Faded on their own",
+        value:
+          insights.fadedPercent !== null ? `${insights.fadedPercent}%` : "—",
+        caption:
+          insights.totalClosed > 0
+            ? `${insights.fadedCount} of ${insights.totalClosed} closed ${
+                insights.totalClosed === 1 ? "worry" : "worries"
+              }`
+            : "No closed worries yet",
+      },
+      {
+        label: "Avg intensity shift",
+        value:
+          insights.avgInitialIntensity !== null &&
+          insights.avgReviewIntensity !== null
+            ? `${insights.avgInitialIntensity} → ${insights.avgReviewIntensity}/10`
+            : "—",
+        caption:
+          insights.intensityPairsCount > 0
+            ? `Across ${insights.intensityPairsCount} rated ${
+                insights.intensityPairsCount === 1 ? "worry" : "worries"
+              }`
+            : "Rate at capture & review to track",
+      },
+      {
+        label: "Top post-session reset",
+        value: insights.topGroundingActivity
+          ? insights.topGroundingActivity.title
+          : insights.sessionCount > 0
+            ? `${insights.sessionCount} ${
+                insights.sessionCount === 1 ? "session" : "sessions"
+              }`
+            : "—",
+        caption: insights.topGroundingActivity
+          ? `Picked ${insights.topGroundingActivity.count}× across ${insights.sessionCount} ${
+              insights.sessionCount === 1 ? "session" : "sessions"
+            }`
+          : insights.sessionCount > 0
+            ? "Pick an activity in wrap-up to track"
+            : "Finish a Worry Period to log resets",
+        compactValue: Boolean(insights.topGroundingActivity),
+      },
+    ],
+    [insights]
+  );
 
   const grouped = React.useMemo<ArchiveGroup[]>(() => {
     const groups = new Map<string, ArchiveGroup>();
@@ -114,6 +186,51 @@ export default function WorryArchiveView() {
             </Stack>
 
             <Divider />
+
+            {!loading &&
+              (insights.totalClosed > 0 || insights.sessionCount > 0) && (
+                <Box
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" },
+                    gap: 1.5,
+                  }}
+                >
+                  {summaryStats.map((stat) => (
+                    <Box
+                      key={stat.label}
+                      sx={{
+                        p: 1.75,
+                        borderRadius: "12px",
+                        bgcolor: "#FAF6F7",
+                        border: "1px solid #EAE0E3",
+                      }}
+                    >
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ fontWeight: 600, display: "block" }}
+                      >
+                        {stat.label}
+                      </Typography>
+                      <Typography
+                        variant={stat.compactValue ? "subtitle1" : "h6"}
+                        color="primary.dark"
+                        sx={{
+                          fontWeight: 700,
+                          mt: stat.compactValue ? 0.35 : 0.25,
+                          lineHeight: 1.25,
+                        }}
+                      >
+                        {stat.value}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {stat.caption}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Box>
+              )}
 
             {loading ? (
               <Stack spacing={1.5}>

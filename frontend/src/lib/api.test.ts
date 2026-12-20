@@ -3,6 +3,7 @@ import {
   ApiError,
   deleteWorry,
   fetchWorries,
+  fetchWorryPeriodSessions,
   findSimilarWorries,
   getAuthToken,
   getErrorMessage,
@@ -148,5 +149,22 @@ describe("api client", () => {
     expect(result.matches).toHaveLength(1);
     expect(result.matches[0].resolution_type).toBe("faded");
     expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+  });
+
+  it("fetches recent worry period sessions", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          sessions: [{ id: 3, grounding_activity: "walk" }],
+        }),
+      })
+    );
+
+    const sessions = await fetchWorryPeriodSessions();
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].grounding_activity).toBe("walk");
   });
 });
