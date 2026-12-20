@@ -19,6 +19,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
+import FactCheckRoundedIcon from "@mui/icons-material/FactCheckRounded";
 import ResolveWithSubWorriesDialog from "@/components/ResolveWithSubWorriesDialog";
 import { useWorryApp } from "@/components/WorryProvider";
 import PostWorryPeriodWrapUp from "@/components/worry-period/PostWorryPeriodWrapUp";
@@ -41,6 +42,7 @@ export default function WorryPeriodView() {
     pendingCount,
     upcomingCount,
     completedTodayCount,
+    pendingAppraisalCount,
     settings,
     loading,
     schedule,
@@ -335,6 +337,53 @@ export default function WorryPeriodView() {
             onToggle={handleToggle}
             onDelete={(id) => void handleDelete(id)}
           />
+
+          {pendingAppraisalCount > 0 && (
+            <Card sx={{ bgcolor: "#FAF6F7", borderColor: "#EFE3E6" }}>
+              <CardContent sx={{ p: { xs: 2.25, sm: 3 } }}>
+                <Stack
+                  direction={{ xs: "column", sm: "row" }}
+                  spacing={1.5}
+                  sx={{
+                    alignItems: { xs: "flex-start", sm: "center" },
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <Stack
+                    direction="row"
+                    spacing={1.25}
+                    sx={{ alignItems: "center" }}
+                  >
+                    <FactCheckRoundedIcon color="primary" />
+                    <Box>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                        {pendingAppraisalCount}{" "}
+                        {pendingAppraisalCount === 1
+                          ? "appraisal"
+                          : "appraisals"}{" "}
+                        waiting to fact-check
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        Sort facts from assumptions and reappraise triggers one
+                        by one while you’re in Worry Period.
+                      </Typography>
+                    </Box>
+                  </Stack>
+
+                  <Button
+                    component={Link}
+                    href="/reappraise"
+                    variant="outlined"
+                    color="primary"
+                    size="small"
+                    sx={{ flexShrink: 0, bgcolor: "#FFFFFF" }}
+                  >
+                    Review One by One
+                  </Button>
+                </Stack>
+              </CardContent>
+            </Card>
+          )}
         </>
       )}
 

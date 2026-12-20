@@ -14,12 +14,17 @@ import Typography from "@mui/material/Typography";
 import AccessTimeRoundedIcon from "@mui/icons-material/AccessTimeRounded";
 import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import ChecklistRoundedIcon from "@mui/icons-material/ChecklistRounded";
+import FactCheckRoundedIcon from "@mui/icons-material/FactCheckRounded";
 import PsychologyRoundedIcon from "@mui/icons-material/PsychologyRounded";
 import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
 import TimerRoundedIcon from "@mui/icons-material/TimerRounded";
 import { useWorryApp } from "@/components/WorryProvider";
 import { formatTime12h, formatTimeUntil } from "@/lib/time";
-import { IN_PROGRESS_BADGE_SX } from "@/theme/chipStyles";
+import {
+  IN_PROGRESS_BADGE_SX,
+  PLUM_BADGE_SX,
+  ROSE_BADGE_SX,
+} from "@/theme/chipStyles";
 import { startNewWorryPeriodTimer } from "@/lib/timerStore";
 
 export default function HomeDashboard() {
@@ -27,6 +32,9 @@ export default function HomeDashboard() {
     pendingWorries,
     pendingCount,
     completedTodayCount,
+    pendingAppraisals,
+    completedAppraisals,
+    pendingAppraisalCount,
     settings,
     loading,
     schedule,
@@ -72,10 +80,15 @@ export default function HomeDashboard() {
             />
 
             <Typography variant="h4" component="h1">
-              Feeling a worry right now?
+              What’s on your mind right now?
             </Typography>
 
-            <Box sx={{ pt: 0.5 }}>
+            <Stack
+              direction="row"
+              spacing={1.5}
+              useFlexGap
+              sx={{ pt: 0.5, flexWrap: "wrap", alignItems: "center" }}
+            >
               <Button
                 component={Link}
                 href="/capture"
@@ -97,7 +110,27 @@ export default function HomeDashboard() {
               >
                 I’m having a worry
               </Button>
-            </Box>
+              <Button
+                component={Link}
+                href="/reappraise/new"
+                variant="outlined"
+                size="large"
+                startIcon={<FactCheckRoundedIcon />}
+                sx={{
+                  borderColor: "rgba(255, 255, 255, 0.65)",
+                  color: "#FFFFFF",
+                  px: 2.5,
+                  py: 1.4,
+                  fontSize: "0.95rem",
+                  "&:hover": {
+                    borderColor: "#FFFFFF",
+                    bgcolor: "rgba(255, 255, 255, 0.12)",
+                  },
+                }}
+              >
+                Log a trigger / appraisal
+              </Button>
+            </Stack>
           </Stack>
         </CardContent>
       </Card>
@@ -341,6 +374,118 @@ export default function HomeDashboard() {
           </CardContent>
         </Card>
       </Box>
+
+      {/* Cognitive Reappraisal / Check the Facts Queue */}
+      <Card>
+        <CardContent sx={{ p: 3 }}>
+          <Stack spacing={1.5}>
+            <Stack
+              direction="row"
+              spacing={1}
+              useFlexGap
+              sx={{
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+              }}
+            >
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <FactCheckRoundedIcon color="primary" />
+                <Typography variant="h6">
+                  Check the Facts & Reappraise
+                </Typography>
+              </Stack>
+              <Chip
+                size="small"
+                label={`${pendingAppraisalCount} pending`}
+                sx={ROSE_BADGE_SX}
+              />
+            </Stack>
+
+            {pendingAppraisalCount === 0 ? (
+              <Typography variant="body2" color="text.secondary">
+                {completedAppraisals.length > 0
+                  ? `You’ve worked through ${completedAppraisals.length} ${
+                      completedAppraisals.length === 1
+                        ? "appraisal"
+                        : "appraisals"
+                    }. Use “Log a trigger / appraisal” above whenever an unhelpful story or urge to over-help comes up.`
+                  : "Capture triggers, automatic appraisals, and emotions in the moment, then sort facts from assumptions one by one later."}
+              </Typography>
+            ) : (
+              <Stack spacing={1}>
+                {pendingAppraisals.slice(0, 2).map((item) => (
+                  <Box
+                    key={item.id}
+                    component={Link}
+                    href={`/reappraise?id=${item.id}`}
+                    sx={{
+                      px: 1.75,
+                      py: 1.1,
+                      borderRadius: "12px",
+                      bgcolor: "#FAF6F7",
+                      border: "1px solid #EFE3E6",
+                      textDecoration: "none",
+                      color: "inherit",
+                      display: "block",
+                      "&:hover": {
+                        bgcolor: "#F6E5E9",
+                        borderColor: "#DFB7C2",
+                      },
+                    }}
+                  >
+                    <Stack
+                      direction="row"
+                      spacing={0.75}
+                      sx={{ alignItems: "center", mb: 0.35 }}
+                    >
+                      <Chip
+                        size="small"
+                        label={item.emotion}
+                        sx={PLUM_BADGE_SX}
+                      />
+                      {item.initial_intensity !== null && (
+                        <Typography variant="caption" color="text.secondary">
+                          {item.initial_intensity}/10
+                        </Typography>
+                      )}
+                    </Stack>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      “{item.automatic_appraisal}”
+                    </Typography>
+                  </Box>
+                ))}
+              </Stack>
+            )}
+
+            <Stack
+              direction="row"
+              spacing={1}
+              useFlexGap
+              sx={{ flexWrap: "wrap", pt: 0.5 }}
+            >
+              <Button
+                component={Link}
+                href="/reappraise"
+                variant="text"
+                color="primary"
+                endIcon={<ArrowForwardRoundedIcon />}
+              >
+                {pendingAppraisalCount > 0
+                  ? `Review One by One (${pendingAppraisalCount})`
+                  : "Open Reappraisal Log"}
+              </Button>
+            </Stack>
+          </Stack>
+        </CardContent>
+      </Card>
 
       {/* Brief CBT Technique Reminder */}
       <Card>

@@ -10,6 +10,7 @@ Rails.application.routes.draw do
         post :similar_worries
       end
     end
+    resources :appraisals, only: [ :index, :create, :update, :destroy ]
     resources :worry_period_sessions, only: [ :index, :create, :update ]
     resource :settings, only: [ :show, :update ], controller: "settings"
     resources :push_subscriptions, only: [ :index, :create ] do

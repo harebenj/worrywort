@@ -91,3 +91,32 @@ export interface WorryPeriodSession {
   created_at: string;
   updated_at: string;
 }
+
+export type AppraisalStatus = "pending" | "completed";
+export type AppraisalClassification = "fact" | "opinion" | null;
+export type AppraisalFactResponse = "problem_solve" | "accept" | null;
+
+export interface AppraisalLinkedWorrySummary {
+  id: number;
+  content: string;
+  status: WorryStatus;
+}
+
+export interface Appraisal {
+  id: number;
+  situation: string;
+  automatic_appraisal: string;
+  emotion: string;
+  initial_intensity: number | null;
+  review_intensity: number | null;
+  status: AppraisalStatus;
+  classification: AppraisalClassification;
+  fact_response: AppraisalFactResponse;
+  reappraisal: string | null;
+  reappraisal_prompt_used: string | null;
+  linked_worry_id: number | null;
+  linked_worry: AppraisalLinkedWorrySummary | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}

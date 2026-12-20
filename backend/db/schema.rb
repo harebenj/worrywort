@@ -10,9 +10,31 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_134700) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_144200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "appraisals", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.text "situation", null: false
+    t.text "automatic_appraisal", null: false
+    t.string "emotion", null: false
+    t.integer "initial_intensity"
+    t.integer "review_intensity"
+    t.string "status", default: "pending", null: false
+    t.string "classification"
+    t.string "fact_response"
+    t.text "reappraisal"
+    t.string "reappraisal_prompt_used"
+    t.bigint "linked_worry_id"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["linked_worry_id"], name: "index_appraisals_on_linked_worry_id"
+    t.index ["user_id", "created_at"], name: "index_appraisals_on_user_id_and_created_at"
+    t.index ["user_id", "status"], name: "index_appraisals_on_user_id_and_status"
+    t.index ["user_id"], name: "index_appraisals_on_user_id"
+  end
 
   create_table "push_subscriptions", force: :cascade do |t|
     t.bigint "user_id", null: false
@@ -97,6 +119,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_134700) do
     t.index ["user_id"], name: "index_worry_settings_on_user_id", unique: true
   end
 
+  add_foreign_key "appraisals", "users"
+  add_foreign_key "appraisals", "worries", column: "linked_worry_id", on_delete: :nullify
   add_foreign_key "push_subscriptions", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "worries", "users"

@@ -1,5 +1,9 @@
 import type {
   AdminUser,
+  Appraisal,
+  AppraisalClassification,
+  AppraisalFactResponse,
+  AppraisalStatus,
   SimilarWorriesResult,
   SubWorrySuggestion,
   User,
@@ -348,4 +352,59 @@ export async function updateWorryPeriodSession(
     }
   );
   return data.session;
+}
+
+export async function fetchAppraisals(
+  status?: AppraisalStatus
+): Promise<Appraisal[]> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  const data = await requestJson<{ appraisals: Appraisal[] }>(
+    `/appraisals${query}`
+  );
+  return data.appraisals;
+}
+
+export async function createAppraisal(payload: {
+  situation: string;
+  automatic_appraisal: string;
+  emotion: string;
+  initial_intensity?: number | null;
+}): Promise<Appraisal> {
+  const data = await requestJson<{ appraisal: Appraisal }>("/appraisals", {
+    method: "POST",
+    body: JSON.stringify({ appraisal: payload }),
+  });
+  return data.appraisal;
+}
+
+export async function updateAppraisal(
+  id: number,
+  updates: {
+    situation?: string;
+    automatic_appraisal?: string;
+    emotion?: string;
+    initial_intensity?: number | null;
+    review_intensity?: number | null;
+    status?: AppraisalStatus;
+    classification?: AppraisalClassification;
+    fact_response?: AppraisalFactResponse;
+    reappraisal?: string | null;
+    reappraisal_prompt_used?: string | null;
+    linked_worry_id?: number | null;
+  }
+): Promise<Appraisal> {
+  const data = await requestJson<{ appraisal: Appraisal }>(
+    `/appraisals/${id}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ appraisal: updates }),
+    }
+  );
+  return data.appraisal;
+}
+
+export async function deleteAppraisal(id: number): Promise<void> {
+  await requestJson<void>(`/appraisals/${id}`, {
+    method: "DELETE",
+  });
 }

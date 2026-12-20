@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
+  createAppraisal,
   deleteWorry,
   fetchWorries,
   fetchWorryPeriodSessions,
@@ -166,5 +167,33 @@ describe("api client", () => {
     const sessions = await fetchWorryPeriodSessions();
     expect(sessions).toHaveLength(1);
     expect(sessions[0].grounding_activity).toBe("walk");
+  });
+
+  it("posts a new appraisal to /appraisals and returns created record", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        appraisal: {
+          id: 5,
+          situation: "Coworker asked for help",
+          automatic_appraisal: "I must say yes or I'm selfish",
+          emotion: "Guilt",
+          status: "pending",
+        },
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const created = await createAppraisal({
+      situation: "Coworker asked for help",
+      automatic_appraisal: "I must say yes or I'm selfish",
+      emotion: "Guilt",
+      initial_intensity: 7,
+    });
+
+    expect(created.id).toBe(5);
+    expect(created.status).toBe("pending");
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
   });
 });

@@ -3,6 +3,7 @@ class User < ApplicationRecord
 
   has_many :sessions, dependent: :destroy
   has_many :worries, dependent: :destroy
+  has_many :appraisals, dependent: :destroy
   has_many :worry_period_sessions, dependent: :destroy
   has_many :push_subscriptions, dependent: :destroy
   has_one :worry_setting, dependent: :destroy
