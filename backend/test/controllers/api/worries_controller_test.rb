@@ -156,6 +156,64 @@ class Api::WorriesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "similar_worries returns matched past worries, enforces ownership, and handles missing key" do
+    current = @user.worries.create!(content: "Nervous about team demo", category: "non_actionable")
+    past = @user.worries.create!(
+      content: "Worried before client pitch",
+      status: "completed",
+      resolution_type: "faded",
+      notes: "Felt calmer after practicing opening lines",
+      initial_intensity: 7,
+      review_intensity: 2,
+      completed_at: 2.days.ago
+    )
+
+    # Other user cannot inspect this worry's past perspectives
+    post "/api/worries/#{current.id}/similar_worries",
+      headers: { "Authorization" => "Bearer #{@other_token}" },
+      as: :json
+    assert_response :not_found
+
+    # Missing API key when candidates exist returns 503
+    with_singleton_override(PastPerspectivesService, :api_key, -> { nil }) do
+      post "/api/worries/#{current.id}/similar_worries",
+        headers: { "Authorization" => "Bearer #{@token}" },
+        as: :json
+      assert_response :service_unavailable
+      assert response.parsed_body["errors"].present?
+    end
+
+    # Valid response returns Postgres-backed fields + reason + checked_count
+    fake_result = {
+      matches: [
+        {
+          id: past.id,
+          content: past.content,
+          category: past.category,
+          resolution_type: "faded",
+          notes: past.notes,
+          initial_intensity: 7,
+          review_intensity: 2,
+          completed_at: past.completed_at,
+          reason: "Same speaking anxiety before a live group."
+        }
+      ],
+      checked_count: 1
+    }
+    with_singleton_override(PastPerspectivesService, :find_for, ->(_worry) { fake_result }) do
+      post "/api/worries/#{current.id}/similar_worries",
+        headers: { "Authorization" => "Bearer #{@token}" },
+        as: :json
+      assert_response :success
+      assert_equal 1, response.parsed_body["checked_count"]
+      matches = response.parsed_body["matches"]
+      assert_equal 1, matches.length
+      assert_equal past.id, matches[0]["id"]
+      assert_equal "faded", matches[0]["resolution_type"]
+      assert_equal "Same speaking anxiety before a live group.", matches[0]["reason"]
+    end
+  end
+
   private
 
   def with_singleton_override(target, method_name, replacement)

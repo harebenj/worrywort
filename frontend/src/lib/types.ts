@@ -16,6 +16,23 @@ export interface SubWorrySuggestion {
   timing: SuggestionTiming;
 }
 
+export interface SimilarWorryMatch {
+  id: number;
+  content: string;
+  category: WorryCategory;
+  resolution_type: WorryResolutionType;
+  notes: string | null;
+  initial_intensity: number | null;
+  review_intensity: number | null;
+  completed_at: string | null;
+  reason: string;
+}
+
+export interface SimilarWorriesResult {
+  matches: SimilarWorryMatch[];
+  checked_count: number;
+}
+
 export type WorryStatus = "pending" | "completed";
 export type WorryResolutionType = "resolved" | "faded" | null;
 export type WorryCategory = "actionable" | "non_actionable" | null;

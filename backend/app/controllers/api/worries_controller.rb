@@ -1,6 +1,6 @@
 module Api
   class WorriesController < ApplicationController
-    before_action :set_worry, only: [ :show, :update, :destroy, :suggest_sub_worries ]
+    before_action :set_worry, only: [ :show, :update, :destroy, :suggest_sub_worries, :similar_worries ]
 
     def index
       worries = current_user.worries.ordered_for_period.includes(:parent, :sub_worries)
@@ -39,15 +39,28 @@ module Api
     end
 
     def suggest_sub_worries
-      suggestions = WorryBreakdownService.suggest_for(@worry)
-      render json: { suggestions: suggestions }
-    rescue WorryBreakdownService::MissingApiKeyError => e
-      render json: { errors: [ e.message ] }, status: :service_unavailable
-    rescue WorryBreakdownService::GenerationError => e
-      render json: { errors: [ e.message ] }, status: :bad_gateway
+      with_gemini_errors do
+        suggestions = WorryBreakdownService.suggest_for(@worry)
+        render json: { suggestions: suggestions }
+      end
+    end
+
+    def similar_worries
+      with_gemini_errors do
+        result = PastPerspectivesService.find_for(@worry)
+        render json: result
+      end
     end
 
     private
+
+    def with_gemini_errors
+      yield
+    rescue GeminiClient::MissingApiKeyError => e
+      render json: { errors: [ e.message ] }, status: :service_unavailable
+    rescue GeminiClient::GenerationError => e
+      render json: { errors: [ e.message ] }, status: :bad_gateway
+    end
 
     def set_worry
       @worry = current_user.worries.includes(:parent, sub_worries: [ :parent, :sub_worries ]).find(params[:id])

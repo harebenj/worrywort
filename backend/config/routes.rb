@@ -7,6 +7,7 @@ Rails.application.routes.draw do
     resources :worries, only: [ :index, :show, :create, :update, :destroy ] do
       member do
         post :suggest_sub_worries
+        post :similar_worries
       end
     end
     resources :worry_period_sessions, only: [ :index, :create, :update ]

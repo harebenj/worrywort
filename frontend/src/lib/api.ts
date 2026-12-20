@@ -1,5 +1,6 @@
 import type {
   AdminUser,
+  SimilarWorriesResult,
   SubWorrySuggestion,
   User,
   Worry,
@@ -287,6 +288,17 @@ export async function suggestSubWorries(
     }
   );
   return data.suggestions;
+}
+
+export async function findSimilarWorries(
+  id: number
+): Promise<SimilarWorriesResult> {
+  return requestJson<SimilarWorriesResult>(
+    `/worries/${id}/similar_worries`,
+    {
+      method: "POST",
+    }
+  );
 }
 
 export async function createWorryPeriodSession(payload: {

@@ -30,6 +30,8 @@ import SpeedRoundedIcon from "@mui/icons-material/SpeedRounded";
 import DatePickerField from "@/components/DatePickerField";
 import IntensityPicker from "@/components/IntensityPicker";
 import DistressSkillsCallout from "@/components/worry-detail/DistressSkillsCallout";
+import PastPerspectivesPanel from "@/components/worry-detail/PastPerspectivesPanel";
+import { formatIntensitySummary } from "@/lib/intensity";
 import { formatScheduledDateLabel } from "@/lib/time";
 import type { Worry, WorryCategory } from "@/lib/types";
 
@@ -84,8 +86,7 @@ export default function WorryMainCard({
   const [titleDraft, setTitleDraft] = React.useState(worry.content);
   const [notesDraft, setNotesDraft] = React.useState<string | null>(null);
   const [customDateOpen, setCustomDateOpen] = React.useState(false);
-  const [hypotheticalScheduleOpen, setHypotheticalScheduleOpen] =
-    React.useState(false);
+  const [scheduleOpen, setScheduleOpen] = React.useState(false);
 
   const isCompleted = worry.status === "completed";
   const isHypothetical = worry.category === "non_actionable";
@@ -93,6 +94,14 @@ export default function WorryMainCard({
   const currentNotes = notesDraft ?? worry.notes ?? "";
   const notesDirty =
     notesDraft !== null && notesDraft !== (worry.notes ?? "");
+  const showNotesSection =
+    isCompleted || worry.category !== null || currentNotes.trim().length > 0;
+  const showScheduleSection =
+    !isCompleted && (worry.category !== null || isFuture);
+  const completedIntensityLabel = formatIntensitySummary(
+    worry.initial_intensity,
+    worry.review_intensity
+  );
 
   const activeIntensity = worry.review_intensity ?? worry.initial_intensity;
   const intensityDelta =
@@ -116,10 +125,10 @@ export default function WorryMainCard({
     }
   };
 
-  const handleInsertPrompt = (prompt: string) => {
+  const handleAppendToNotes = (snippet: string, trailingNewline = false) => {
     const trimmed = currentNotes.trimEnd();
     const prefix = trimmed ? `${trimmed}\n\n` : "";
-    setNotesDraft(`${prefix}${prompt}\n`);
+    setNotesDraft(`${prefix}${snippet}${trailingNewline ? "\n" : ""}`);
   };
 
   return (
@@ -257,19 +266,11 @@ export default function WorryMainCard({
                 >
                   Reworry
                 </Button>
-                {(worry.initial_intensity !== null ||
-                  worry.review_intensity !== null) && (
+                {completedIntensityLabel && (
                   <Chip
                     size="small"
                     variant="outlined"
-                    label={
-                      worry.initial_intensity !== null &&
-                      worry.review_intensity !== null
-                        ? `Intensity ${worry.initial_intensity}/10 → ${worry.review_intensity}/10`
-                        : worry.review_intensity !== null
-                          ? `Intensity ${worry.review_intensity}/10`
-                          : `Captured at ${worry.initial_intensity}/10`
-                    }
+                    label={completedIntensityLabel}
                   />
                 )}
               </Stack>
@@ -352,33 +353,21 @@ export default function WorryMainCard({
 
           {/* Quick Check: Did this worry fade on its own? */}
           {!isCompleted && (
-            <Box
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              spacing={1.25}
               sx={{
-                p: 2,
-                borderRadius: "12px",
-                bgcolor: "#F9F7F8",
-                border: "1px solid #EAE0E3",
+                alignItems: { xs: "flex-start", sm: "center" },
+                justifyContent: "space-between",
+                pt: 0.25,
               }}
             >
-              <Stack
-                direction="row"
-                spacing={1}
-                sx={{ alignItems: "center", mb: 0.5 }}
-              >
+              <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
                 <SpaRoundedIcon fontSize="small" color="primary" />
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  Did this fade on its own?
+                <Typography variant="body2" color="text.secondary">
+                  Lost its urgency after waiting?
                 </Typography>
               </Stack>
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ mb: 1.25 }}
-              >
-                Often a worry loses its urgency once you postpone it and check
-                back later. If it no longer bothers you, you can close it right
-                here.
-              </Typography>
               <Button
                 variant="outlined"
                 color="inherit"
@@ -387,6 +376,7 @@ export default function WorryMainCard({
                 startIcon={<SpaRoundedIcon fontSize="small" />}
                 onClick={onMarkFaded}
                 sx={{
+                  flexShrink: 0,
                   bgcolor: "#FFFFFF",
                   borderColor: "#D8C7CC",
                   color: "text.secondary",
@@ -399,7 +389,7 @@ export default function WorryMainCard({
               >
                 This faded on its own
               </Button>
-            </Box>
+            </Stack>
           )}
 
           {/* Worry Type (Actionable vs Hypothetical) */}
@@ -503,6 +493,13 @@ export default function WorryMainCard({
                   sub-worries below, or reschedule it once you’ve thought it
                   through.
                 </Typography>
+                {!isCompleted && (
+                  <PastPerspectivesPanel
+                    worryId={worry.id}
+                    variant="actionable"
+                    onCopyToNotes={(text) => handleAppendToNotes(text)}
+                  />
+                )}
               </Box>
             )}
 
@@ -544,7 +541,7 @@ export default function WorryMainCard({
                       icon={<AddRoundedIcon fontSize="small" />}
                       label={prompt}
                       clickable
-                      onClick={() => handleInsertPrompt(prompt)}
+                      onClick={() => handleAppendToNotes(prompt, true)}
                       variant="outlined"
                       sx={{
                         bgcolor: "#FFFFFF",
@@ -558,75 +555,85 @@ export default function WorryMainCard({
                     />
                   ))}
                 </Stack>
+                {!isCompleted && (
+                  <PastPerspectivesPanel
+                    worryId={worry.id}
+                    variant="non_actionable"
+                    onCopyToNotes={(text) => handleAppendToNotes(text)}
+                  />
+                )}
               </Box>
             )}
           </Box>
 
           {/* Notes */}
-          <Box>
-            <Stack
-              direction="row"
-              spacing={1}
-              sx={{ alignItems: "center", mb: 1 }}
-            >
-              <NotesRoundedIcon fontSize="small" color="primary" />
-              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                {isHypothetical
-                  ? "Notes & Reality-Check"
-                  : "Notes & Next Thoughts"}
-              </Typography>
-            </Stack>
-            <TextField
-              multiline
-              minRows={3}
-              maxRows={8}
-              fullWidth
-              placeholder={
-                isHypothetical
-                  ? "Write out a calmer, more realistic perspective—or tap a reflection prompt above..."
-                  : "Jot down context, options, or thoughts to revisit..."
-              }
-              value={currentNotes}
-              onChange={(e) => setNotesDraft(e.target.value)}
-            />
-            {notesDirty && (
-              <Box sx={{ mt: 1.25 }}>
-                <Button
-                  variant="outlined"
-                  color="primary"
-                  size="small"
-                  disabled={busy}
-                  onClick={() => void handleConfirmNotes()}
-                >
-                  Save Notes
-                </Button>
-              </Box>
-            )}
-          </Box>
+          {showNotesSection && (
+            <Box>
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{ alignItems: "center", mb: 1 }}
+              >
+                <NotesRoundedIcon fontSize="small" color="primary" />
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  {isHypothetical
+                    ? "Notes & Reality-Check"
+                    : "Notes & Next Thoughts"}
+                </Typography>
+              </Stack>
+              <TextField
+                multiline
+                minRows={3}
+                maxRows={8}
+                fullWidth
+                placeholder={
+                  isHypothetical
+                    ? "Write out a calmer, more realistic perspective—or tap a reflection prompt above..."
+                    : "Jot down context, options, or thoughts to revisit..."
+                }
+                value={currentNotes}
+                onChange={(e) => setNotesDraft(e.target.value)}
+              />
+              {notesDirty && (
+                <Box sx={{ mt: 1.25 }}>
+                  <Button
+                    variant="outlined"
+                    color="primary"
+                    size="small"
+                    disabled={busy}
+                    onClick={() => void handleConfirmNotes()}
+                  >
+                    Save Notes
+                  </Button>
+                </Box>
+              )}
+            </Box>
+          )}
 
           {/* Reschedule for Later Worry Period */}
-          <Box>
-            {isHypothetical && !isFuture && !hypotheticalScheduleOpen ? (
-              <Box>
-                <Chip
-                  icon={<EventRoundedIcon fontSize="small" />}
-                  label="Need to defer to tomorrow’s Worry Period?"
-                  clickable
-                  variant="outlined"
-                  onClick={() => setHypotheticalScheduleOpen(true)}
-                  sx={{
-                    ...SELECTOR_CHIP_SX,
-                    borderColor: "#D8C7CC",
-                    color: "text.secondary",
-                    "&:hover": {
-                      borderColor: "primary.main",
-                      color: "primary.main",
-                      bgcolor: "#FAF6F7",
-                    },
-                  }}
-                />
-              </Box>
-            ) : (
+          {showScheduleSection && (
+            <Box>
+              {!isFuture && !scheduleOpen ? (
+                <Box>
+                  <Chip
+                    icon={<EventRoundedIcon fontSize="small" />}
+                    label="Need to defer to another Worry Period?"
+                    clickable
+                    variant="outlined"
+                    onClick={() => setScheduleOpen(true)}
+                    sx={{
+                      ...SELECTOR_CHIP_SX,
+                      borderColor: "#D8C7CC",
+                      color: "text.secondary",
+                      "&:hover": {
+                        borderColor: "primary.main",
+                        color: "primary.main",
+                        bgcolor: "#FAF6F7",
+                      },
+                    }}
+                  />
+                </Box>
+              ) : (
               <>
                 <Stack
                   direction="row"
@@ -733,7 +740,8 @@ export default function WorryMainCard({
                 )}
               </>
             )}
-          </Box>
+            </Box>
+          )}
 
           {!isCompleted && allSubWorriesResolved && (
             <Alert

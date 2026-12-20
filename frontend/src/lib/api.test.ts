@@ -3,6 +3,7 @@ import {
   ApiError,
   deleteWorry,
   fetchWorries,
+  findSimilarWorries,
   getAuthToken,
   getErrorMessage,
   loginSession,
@@ -116,5 +117,36 @@ describe("api client", () => {
       loginSession("user@example.com", "wrong")
     ).rejects.toThrow("Invalid email or password");
     expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("posts to similar_worries and returns matched past perspectives", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        checked_count: 4,
+        matches: [
+          {
+            id: 9,
+            content: "Anxious before team presentation",
+            category: "non_actionable",
+            resolution_type: "faded",
+            notes: "Went fine after first slide",
+            initial_intensity: 8,
+            review_intensity: 3,
+            completed_at: "2026-12-10T18:00:00Z",
+            reason: "Similar speaking anxiety before a group.",
+          },
+        ],
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await findSimilarWorries(15);
+
+    expect(result.checked_count).toBe(4);
+    expect(result.matches).toHaveLength(1);
+    expect(result.matches[0].resolution_type).toBe("faded");
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
   });
 });
