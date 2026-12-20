@@ -220,7 +220,9 @@ export default function WorryPeriodSecondarySections({
                       </Typography>
                       {worry.completed_at && (
                         <Typography variant="caption" color="text.secondary">
-                          Resolved at{" "}
+                          {worry.resolution_type === "faded"
+                            ? "Faded on its own at "
+                            : "Resolved at "}
                           {new Date(worry.completed_at).toLocaleTimeString([], {
                             hour: "numeric",
                             minute: "2-digit",

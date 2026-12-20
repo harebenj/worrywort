@@ -46,6 +46,9 @@ export default function WorryDetailView() {
   const [busy, setBusy] = React.useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = React.useState(false);
   const [confirmCompleteOpen, setConfirmCompleteOpen] = React.useState(false);
+  const [pendingResolutionType, setPendingResolutionType] = React.useState<
+    "resolved" | "faded"
+  >("resolved");
   const [toast, setToast] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
 
@@ -118,16 +121,20 @@ export default function WorryDetailView() {
   const allSubWorriesResolved =
     subWorries.length > 0 && openSubCount === 0;
 
-  const executeToggleMain = async (): Promise<boolean> => {
+  const executeToggleMain = async (
+    resolutionType: "resolved" | "faded" = "resolved"
+  ): Promise<boolean> => {
     if (!worry) return false;
     const wasCompleted = worry.status === "completed";
     setBusy(true);
     setActionError(null);
     try {
-      await toggleWorry(worry);
+      await toggleWorry(worry, resolutionType);
       await loadDetail();
       if (wasCompleted) {
         setToast("Moved back to active Worry Period");
+      } else if (resolutionType === "faded") {
+        setToast("Marked as faded on its own");
       }
       return true;
     } catch (err) {
@@ -138,13 +145,16 @@ export default function WorryDetailView() {
     }
   };
 
-  const handleToggleMain = () => {
+  const handleToggleMain = (
+    resolutionType: "resolved" | "faded" = "resolved"
+  ) => {
     if (!worry) return;
     if (worry.status === "pending" && openSubCount > 0) {
+      setPendingResolutionType(resolutionType);
       setConfirmCompleteOpen(true);
       return;
     }
-    void executeToggleMain();
+    void executeToggleMain(resolutionType);
   };
 
   const handleSaveTitle = async (trimmed: string): Promise<boolean> => {
@@ -370,7 +380,8 @@ export default function WorryDetailView() {
         tomorrowKey={tomorrowKey}
         isFuture={isFuture}
         busy={busy}
-        onToggleResolve={handleToggleMain}
+        onToggleResolve={() => handleToggleMain("resolved")}
+        onMarkFaded={() => handleToggleMain("faded")}
         onRequestDelete={() => setConfirmDeleteOpen(true)}
         onSaveTitle={handleSaveTitle}
         onSaveNotes={handleSaveNotes}
@@ -430,14 +441,22 @@ export default function WorryDetailView() {
         openSubCount={openSubCount}
         busy={busy}
         confirmLabel={
-          worry.category === "non_actionable" ? "Let It Go" : "Resolve Worry"
+          pendingResolutionType === "faded"
+            ? "This faded on its own"
+            : worry.category === "non_actionable"
+              ? "Let It Go"
+              : "Resolve Worry"
         }
         onClose={() => setConfirmCompleteOpen(false)}
         onConfirm={async () => {
-          const ok = await executeToggleMain();
+          const ok = await executeToggleMain(pendingResolutionType);
           if (ok) {
             setConfirmCompleteOpen(false);
-            setToast("Resolved — open sub-worries kept as standalone worries");
+            setToast(
+              pendingResolutionType === "faded"
+                ? "Marked as faded — open sub-worries kept as standalone worries"
+                : "Resolved — open sub-worries kept as standalone worries"
+            );
           }
         }}
       />

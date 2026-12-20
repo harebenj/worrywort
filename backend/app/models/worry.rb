@@ -1,5 +1,6 @@
 class Worry < ApplicationRecord
   STATUSES = %w[pending completed].freeze
+  RESOLUTION_TYPES = %w[resolved faded].freeze
   CATEGORIES = %w[actionable non_actionable].freeze
   ACTION_TYPES = %w[checkbox message calendar_event].freeze
 
@@ -15,6 +16,7 @@ class Worry < ApplicationRecord
   validates :content, presence: true, length: { maximum: 2000 }
   validates :notes, length: { maximum: 10000 }, allow_nil: true
   validates :status, inclusion: { in: STATUSES }
+  validates :resolution_type, inclusion: { in: RESOLUTION_TYPES }, allow_nil: true
   validates :category, inclusion: { in: CATEGORIES }, allow_nil: true
   validates :action_type, inclusion: { in: ACTION_TYPES }, allow_nil: true
   validate :valid_parent_relationship
@@ -35,8 +37,10 @@ class Worry < ApplicationRecord
   def sync_completed_at
     if status == "completed"
       self.completed_at ||= Time.current
+      self.resolution_type ||= "resolved"
     else
       self.completed_at = nil
+      self.resolution_type = nil
     end
   end
 

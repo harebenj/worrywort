@@ -60,6 +60,11 @@ const theme = createTheme({
           paddingLeft: 20,
           paddingRight: 20,
         },
+        sizeSmall: {
+          minHeight: 36,
+          paddingLeft: 16,
+          paddingRight: 16,
+        },
       },
       variants: [
         {

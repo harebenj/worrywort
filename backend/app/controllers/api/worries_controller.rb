@@ -60,7 +60,7 @@ module Api
     end
 
     def worry_update_params
-      params.require(:worry).permit(:content, :status, :category, :parent_id, :scheduled_for, :notes, :action_type)
+      params.require(:worry).permit(:content, :status, :resolution_type, :category, :parent_id, :scheduled_for, :notes, :action_type)
     end
   end
 end

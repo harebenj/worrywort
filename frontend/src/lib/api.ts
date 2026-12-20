@@ -4,6 +4,7 @@ import type {
   User,
   Worry,
   WorryCategory,
+  WorryResolutionType,
   WorrySettings,
   WorryStatus,
 } from "./types";
@@ -172,6 +173,7 @@ export async function updateWorry(
   updates: {
     content?: string;
     status?: WorryStatus;
+    resolution_type?: WorryResolutionType;
     category?: WorryCategory;
     scheduled_for?: string | null;
     notes?: string | null;

@@ -25,6 +25,7 @@ import EventRoundedIcon from "@mui/icons-material/EventRounded";
 import NotesRoundedIcon from "@mui/icons-material/NotesRounded";
 import PsychologyRoundedIcon from "@mui/icons-material/PsychologyRounded";
 import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
+import SpaRoundedIcon from "@mui/icons-material/SpaRounded";
 import DatePickerField from "@/components/DatePickerField";
 import { formatScheduledDateLabel } from "@/lib/time";
 import type { Worry, WorryCategory } from "@/lib/types";
@@ -35,6 +36,12 @@ const NON_ACTIONABLE_PROMPTS = [
   "What is a realistic middle-ground outcome?",
 ] as const;
 
+const SELECTOR_CHIP_SX = {
+  height: 36,
+  borderRadius: 999,
+  px: 0.75,
+} as const;
+
 interface WorryMainCardProps {
   worry: Worry;
   subWorryCount: number;
@@ -44,6 +51,7 @@ interface WorryMainCardProps {
   isFuture: boolean;
   busy: boolean;
   onToggleResolve: () => void;
+  onMarkFaded: () => void;
   onRequestDelete: () => void;
   onSaveTitle: (content: string) => Promise<boolean>;
   onSaveNotes: (notes: string | null) => Promise<boolean>;
@@ -60,6 +68,7 @@ export default function WorryMainCard({
   isFuture,
   busy,
   onToggleResolve,
+  onMarkFaded,
   onRequestDelete,
   onSaveTitle,
   onSaveNotes,
@@ -199,83 +208,101 @@ export default function WorryMainCard({
               )}
             </Stack>
 
-            {!editingTitle && (
+            {!editingTitle && isCompleted && (
               <Stack
                 direction="row"
                 spacing={1.25}
                 useFlexGap
                 sx={{ flexWrap: "wrap", alignItems: "center" }}
               >
-                {isCompleted ? (
-                  <>
-                    <Chip
-                      size="small"
-                      color="success"
-                      icon={<CheckCircleRoundedIcon />}
-                      label={
-                        worry.completed_at
-                          ? `Resolved ${new Date(
-                              worry.completed_at
-                            ).toLocaleString([], {
-                              month: "short",
-                              day: "numeric",
-                              hour: "numeric",
-                              minute: "2-digit",
-                            })}`
-                          : "Resolved"
-                      }
-                    />
-                    <Button
-                      variant="outlined"
-                      color="primary"
-                      size="small"
-                      disabled={busy}
-                      startIcon={<ReplayRoundedIcon />}
-                      onClick={onToggleResolve}
-                      sx={{ minHeight: 36 }}
-                    >
-                      Reworry
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    variant="contained"
-                    color="primary"
-                    size="small"
-                    disabled={busy}
-                    startIcon={<CheckRoundedIcon />}
-                    onClick={onToggleResolve}
-                    sx={{ minHeight: 36 }}
-                  >
-                    {resolveActionLabel}
-                  </Button>
-                )}
+                <Chip
+                  size="small"
+                  color="success"
+                  icon={<CheckCircleRoundedIcon />}
+                  label={(() => {
+                    const verb =
+                      worry.resolution_type === "faded"
+                        ? "Faded on its own"
+                        : "Resolved";
+                    return worry.completed_at
+                      ? `${verb} · ${new Date(
+                          worry.completed_at
+                        ).toLocaleString([], {
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}`
+                      : verb;
+                  })()}
+                />
+                <Button
+                  variant="outlined"
+                  color="primary"
+                  size="small"
+                  disabled={busy}
+                  startIcon={<ReplayRoundedIcon />}
+                  onClick={onToggleResolve}
+                >
+                  Reworry
+                </Button>
               </Stack>
             )}
           </Stack>
 
-          {!isCompleted && allSubWorriesResolved && (
-            <Alert
-              severity="success"
-              icon={<CheckCircleRoundedIcon />}
-              sx={{ borderRadius: "12px" }}
-              action={
-                <Button
-                  color="inherit"
-                  size="small"
-                  onClick={onToggleResolve}
-                  disabled={busy}
-                >
-                  {resolveActionLabel}
-                </Button>
-              }
-            >
-              All {subWorryCount} sub-worries are resolved—ready to close this
-              worry?
-            </Alert>
-          )}
-
           <Divider />
+
+          {/* Quick Check: Did this worry fade on its own? */}
+          {!isCompleted && (
+            <Box
+              sx={{
+                p: 2,
+                borderRadius: "12px",
+                bgcolor: "#F9F7F8",
+                border: "1px solid #EAE0E3",
+              }}
+            >
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{ alignItems: "center", mb: 0.5 }}
+              >
+                <SpaRoundedIcon fontSize="small" color="primary" />
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  Did this fade on its own?
+                </Typography>
+              </Stack>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ mb: 1.25 }}
+              >
+                Often a worry loses its urgency once you postpone it and check
+                back later. If it no longer bothers you, you can close it right
+                here.
+              </Typography>
+              <Button
+                variant="outlined"
+                color="inherit"
+                size="small"
+                disabled={busy}
+                startIcon={<SpaRoundedIcon fontSize="small" />}
+                onClick={onMarkFaded}
+                sx={{
+                  bgcolor: "#FFFFFF",
+                  borderColor: "#D8C7CC",
+                  color: "text.secondary",
+                  "&:hover": {
+                    borderColor: "primary.main",
+                    color: "primary.main",
+                    bgcolor: "#FAF6F7",
+                  },
+                }}
+              >
+                This faded on its own
+              </Button>
+            </Box>
+          )}
 
           {/* Step 1: Worry Type (Actionable vs Hypothetical) */}
           <Box
@@ -333,6 +360,7 @@ export default function WorryMainCard({
                 variant={
                   worry.category === "actionable" ? "filled" : "outlined"
                 }
+                sx={SELECTOR_CHIP_SX}
               />
               <Chip
                 icon={<CloudQueueRoundedIcon fontSize="small" />}
@@ -351,6 +379,7 @@ export default function WorryMainCard({
                 variant={
                   worry.category === "non_actionable" ? "filled" : "outlined"
                 }
+                sx={SELECTOR_CHIP_SX}
               />
             </Stack>
 
@@ -465,7 +494,8 @@ export default function WorryMainCard({
             {notesDirty && (
               <Box sx={{ mt: 1.25 }}>
                 <Button
-                  variant="contained"
+                  variant="outlined"
+                  color="primary"
                   size="small"
                   disabled={busy}
                   onClick={() => void handleConfirmNotes()}
@@ -480,16 +510,23 @@ export default function WorryMainCard({
           <Box>
             {isHypothetical && !isFuture && !hypotheticalScheduleOpen ? (
               <Box>
-                <Button
-                  size="small"
-                  variant="text"
-                  color="inherit"
-                  startIcon={<EventRoundedIcon fontSize="small" />}
+                <Chip
+                  icon={<EventRoundedIcon fontSize="small" />}
+                  label="Need to defer to tomorrow’s Worry Period?"
+                  clickable
+                  variant="outlined"
                   onClick={() => setHypotheticalScheduleOpen(true)}
-                  sx={{ color: "text.secondary", px: 0.5 }}
-                >
-                  Need to defer to tomorrow’s Worry Period?
-                </Button>
+                  sx={{
+                    ...SELECTOR_CHIP_SX,
+                    borderColor: "#D8C7CC",
+                    color: "text.secondary",
+                    "&:hover": {
+                      borderColor: "primary.main",
+                      color: "primary.main",
+                      bgcolor: "#FAF6F7",
+                    },
+                  }}
+                />
               </Box>
             ) : (
               <>
@@ -528,6 +565,7 @@ export default function WorryMainCard({
                     }}
                     color={!isFuture ? "primary" : "default"}
                     variant={!isFuture ? "filled" : "outlined"}
+                    sx={SELECTOR_CHIP_SX}
                   />
                   {tomorrowKey && (
                     <Chip
@@ -548,6 +586,7 @@ export default function WorryMainCard({
                           ? "filled"
                           : "outlined"
                       }
+                      sx={SELECTOR_CHIP_SX}
                     />
                   )}
                   <Chip
@@ -574,6 +613,7 @@ export default function WorryMainCard({
                         ? "filled"
                         : "outlined"
                     }
+                    sx={SELECTOR_CHIP_SX}
                   />
                 </Stack>
 
@@ -596,6 +636,52 @@ export default function WorryMainCard({
               </>
             )}
           </Box>
+
+          {!isCompleted && allSubWorriesResolved && (
+            <Alert
+              severity="success"
+              icon={<CheckCircleRoundedIcon />}
+              sx={{ borderRadius: "12px" }}
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  onClick={onToggleResolve}
+                  disabled={busy}
+                >
+                  {resolveActionLabel}
+                </Button>
+              }
+            >
+              All {subWorryCount} sub-worries are resolved—ready to close this
+              worry?
+            </Alert>
+          )}
+
+          {!isCompleted && !editingTitle && (
+            <>
+              <Divider />
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: { xs: "stretch", sm: "flex-end" },
+                }}
+              >
+                <Button
+                  variant="contained"
+                  color="primary"
+                  disabled={busy}
+                  startIcon={<CheckRoundedIcon />}
+                  onClick={onToggleResolve}
+                  sx={{
+                    width: { xs: "100%", sm: "auto" },
+                  }}
+                >
+                  {resolveActionLabel}
+                </Button>
+              </Box>
+            </>
+          )}
         </Stack>
       </CardContent>
     </Card>

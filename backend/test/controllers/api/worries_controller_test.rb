@@ -80,13 +80,14 @@ class Api::WorriesControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert response.parsed_body["errors"].present?
 
-    # Completing parent orphans open sub-worry so it becomes standalone
+    # Completing parent orphans open sub-worry while keeping resolution_type
     patch "/api/worries/#{parent['id']}",
-      params: { worry: { status: "completed" } },
+      params: { worry: { status: "completed", resolution_type: "faded" } },
       headers: { "Authorization" => "Bearer #{@token}" },
       as: :json
     assert_response :success
     assert_equal 0, response.parsed_body["worry"]["sub_worry_counts"]["total"]
+    assert_equal "faded", response.parsed_body["worry"]["resolution_type"]
 
     get "/api/worries/#{child['id']}",
       headers: { "Authorization" => "Bearer #{@token}" },

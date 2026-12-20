@@ -15,7 +15,8 @@ class WorrySerializerTest < ActiveSupport::TestCase
     @done_child = @user.worries.create!(
       content: "Order boxes",
       parent: @parent,
-      status: "completed"
+      status: "completed",
+      resolution_type: "faded"
     )
     @pending_child = @user.worries.create!(
       content: "Confirm movers",
@@ -30,6 +31,7 @@ class WorrySerializerTest < ActiveSupport::TestCase
     assert_equal @parent.id, result[:id]
     assert_equal "Plan upcoming move", result[:content]
     assert_equal "2026-12-22", result[:scheduled_for]
+    assert_nil result[:resolution_type]
     assert_nil result[:parent]
     assert_equal({ total: 2, completed: 1, pending: 1 }, result[:sub_worry_counts])
     assert_not result.key?(:sub_worries)
@@ -40,9 +42,11 @@ class WorrySerializerTest < ActiveSupport::TestCase
 
     assert_equal 2, result[:sub_worries].length
     pending_payload = result[:sub_worries].find { |sw| sw[:id] == @pending_child.id }
+    faded_payload = result[:sub_worries].find { |sw| sw[:id] == @done_child.id }
     assert_equal @parent.id, pending_payload[:parent][:id]
     assert_equal "Plan upcoming move", pending_payload[:parent][:content]
     assert_equal "2026-12-23", pending_payload[:scheduled_for]
+    assert_equal "faded", faded_payload[:resolution_type]
   end
 
   test "collection serializes multiple worries without sub_worries array" do

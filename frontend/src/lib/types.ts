@@ -17,6 +17,7 @@ export interface SubWorrySuggestion {
 }
 
 export type WorryStatus = "pending" | "completed";
+export type WorryResolutionType = "resolved" | "faded" | null;
 export type WorryCategory = "actionable" | "non_actionable" | null;
 export type WorryActionType = "checkbox" | "message" | "calendar_event" | null;
 
@@ -36,6 +37,7 @@ export interface Worry {
   id: number;
   content: string;
   status: WorryStatus;
+  resolution_type: WorryResolutionType;
   category: WorryCategory;
   parent_id: number | null;
   scheduled_for: string | null;

@@ -20,6 +20,7 @@ class WorrySerializer
       id: @worry.id,
       content: @worry.content,
       status: @worry.status,
+      resolution_type: @worry.resolution_type,
       category: @worry.category,
       parent_id: @worry.parent_id,
       scheduled_for: @worry.scheduled_for&.iso8601,

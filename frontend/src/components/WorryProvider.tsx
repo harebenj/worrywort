@@ -32,6 +32,7 @@ import type {
   User,
   Worry,
   WorryCategory,
+  WorryResolutionType,
   WorrySettings,
   WorryStatus,
 } from "@/lib/types";
@@ -47,6 +48,7 @@ interface CreateWorryInput {
 interface UpdateWorryInput {
   content?: string;
   status?: WorryStatus;
+  resolution_type?: WorryResolutionType;
   category?: WorryCategory;
   scheduled_for?: string | null;
   notes?: string | null;
@@ -75,7 +77,10 @@ interface WorryContextValue {
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   addWorry: (input: string | CreateWorryInput) => Promise<Worry>;
-  toggleWorry: (worry: Worry) => Promise<Worry>;
+  toggleWorry: (
+    worry: Worry,
+    resolutionType?: Exclude<WorryResolutionType, null>
+  ) => Promise<Worry>;
   editWorry: (id: number, content: string) => Promise<Worry>;
   patchWorry: (id: number, updates: UpdateWorryInput) => Promise<Worry>;
   removeWorry: (id: number) => Promise<void>;
@@ -427,10 +432,21 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleWorry = React.useCallback(
-    async (worry: Worry) => {
+    async (
+      worry: Worry,
+      resolutionType?: Exclude<WorryResolutionType, null>
+    ) => {
       const nextStatus: WorryStatus =
         worry.status === "pending" ? "completed" : "pending";
-      return patchWorry(worry.id, { status: nextStatus });
+      return patchWorry(
+        worry.id,
+        nextStatus === "completed"
+          ? {
+              status: nextStatus,
+              resolution_type: resolutionType ?? "resolved",
+            }
+          : { status: nextStatus }
+      );
     },
     [patchWorry]
   );

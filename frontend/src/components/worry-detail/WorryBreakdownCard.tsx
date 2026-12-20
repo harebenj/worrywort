@@ -43,6 +43,12 @@ interface WorryBreakdownCardProps {
   onToast: (message: string) => void;
 }
 
+const SELECTOR_CHIP_SX = {
+  height: 36,
+  borderRadius: 999,
+  px: 0.75,
+} as const;
+
 export default function WorryBreakdownCard({
   worryId,
   allowCreate = true,
@@ -233,7 +239,7 @@ export default function WorryBreakdownCard({
                 }
                 onClick={() => void handleSuggestSteps()}
                 disabled={suggestionsLoading || addingSuggestions || parentBusy}
-                sx={{ flexShrink: 0, borderRadius: "10px" }}
+                sx={{ flexShrink: 0 }}
               >
                 {suggestionsLoading
                   ? "Thinking..."
@@ -314,7 +320,6 @@ export default function WorryBreakdownCard({
                   sx={{ flexWrap: "wrap", alignItems: "center" }}
                 >
                   <Chip
-                    size="small"
                     label="This Worry Period"
                     clickable
                     onClick={() => setSubScheduleMode("today")}
@@ -322,10 +327,10 @@ export default function WorryBreakdownCard({
                     variant={
                       subScheduleMode === "today" ? "filled" : "outlined"
                     }
+                    sx={SELECTOR_CHIP_SX}
                   />
                   {tomorrowKey && (
                     <Chip
-                      size="small"
                       label={`Next (${formatScheduledDateLabel(tomorrowKey, todayKey)})`}
                       clickable
                       onClick={() => setSubScheduleMode("tomorrow")}
@@ -335,10 +340,10 @@ export default function WorryBreakdownCard({
                       variant={
                         subScheduleMode === "tomorrow" ? "filled" : "outlined"
                       }
+                      sx={SELECTOR_CHIP_SX}
                     />
                   )}
                   <Chip
-                    size="small"
                     label="Pick date"
                     clickable
                     onClick={() => {
@@ -351,6 +356,7 @@ export default function WorryBreakdownCard({
                     variant={
                       subScheduleMode === "custom" ? "filled" : "outlined"
                     }
+                    sx={SELECTOR_CHIP_SX}
                   />
                 </Stack>
 
@@ -370,10 +376,11 @@ export default function WorryBreakdownCard({
                 <Box>
                   <Button
                     type="submit"
-                    variant="contained"
+                    variant="outlined"
                     color="primary"
                     size="small"
                     disabled={subSubmitting}
+                    sx={{ bgcolor: "#FFFFFF" }}
                     startIcon={
                       subSubmitting ? (
                         <CircularProgress size={16} color="inherit" />

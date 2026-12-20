@@ -24,15 +24,24 @@ class WorryTest < ActiveSupport::TestCase
     assert_not invalid.valid?
   end
 
-  test "syncs completed_at when status changes" do
+  test "syncs completed_at and resolution_type when status changes" do
     worry = @user.worries.create!(content: "Call dentist")
     assert_nil worry.completed_at
+    assert_nil worry.resolution_type
 
     worry.update!(status: "completed")
     assert_not_nil worry.completed_at
+    assert_equal "resolved", worry.resolution_type
 
     worry.update!(status: "pending")
     assert_nil worry.completed_at
+    assert_nil worry.resolution_type
+
+    worry.update!(status: "completed", resolution_type: "faded")
+    assert_equal "faded", worry.resolution_type
+
+    worry.resolution_type = "invalid"
+    assert_not worry.valid?
   end
 
   test "validates optional future category and action_type values" do

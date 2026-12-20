@@ -210,7 +210,9 @@ export default function WorryArchiveView() {
                                   color="text.secondary"
                                   sx={{ display: "block", mt: 0.25 }}
                                 >
-                                  Resolved{" "}
+                                  {worry.resolution_type === "faded"
+                                    ? "Faded on its own · "
+                                    : "Resolved "}
                                   {new Date(completedStamp).toLocaleTimeString(
                                     [],
                                     {
