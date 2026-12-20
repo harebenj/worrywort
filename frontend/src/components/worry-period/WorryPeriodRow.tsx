@@ -110,6 +110,34 @@ export default function WorryPeriodRow({
             })}
           </Typography>
 
+          {worry.category === "actionable" && (
+            <Chip
+              size="small"
+              label="Actionable"
+              sx={{
+                height: 20,
+                fontSize: "0.7rem",
+                bgcolor: "#FBECEF",
+                color: "primary.dark",
+                fontWeight: 600,
+              }}
+            />
+          )}
+
+          {worry.category === "non_actionable" && (
+            <Chip
+              size="small"
+              label="Hypothetical"
+              sx={{
+                height: 20,
+                fontSize: "0.7rem",
+                bgcolor: "#EFEAF4",
+                color: "#4A3B5C",
+                fontWeight: 600,
+              }}
+            />
+          )}
+
           {isInProgressParent && (
             <>
               <Chip

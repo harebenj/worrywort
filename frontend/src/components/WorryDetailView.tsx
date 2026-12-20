@@ -29,7 +29,7 @@ import {
   formatScheduledDateLabel,
   isScheduledForFuture,
 } from "@/lib/time";
-import type { Worry } from "@/lib/types";
+import type { Worry, WorryCategory } from "@/lib/types";
 
 export default function WorryDetailView() {
   const params = useParams<{ id: string }>();
@@ -183,20 +183,42 @@ export default function WorryDetailView() {
 
   const handleScheduleChange = async (scheduledFor: string | null) => {
     if (!worry) return;
-    setBusy(true);
+    const previousScheduledFor = worry.scheduled_for;
     setActionError(null);
+    setWorry((prev) => (prev ? { ...prev, scheduled_for: scheduledFor } : prev));
     try {
-      await patchWorry(worry.id, { scheduled_for: scheduledFor });
-      await loadDetail();
+      const updated = await patchWorry(worry.id, { scheduled_for: scheduledFor });
+      setWorry((prev) =>
+        prev ? { ...updated, sub_worries: prev.sub_worries } : prev
+      );
       setToast(
         scheduledFor && scheduledFor > todayKey
           ? `Scheduled for ${formatScheduledDateLabel(scheduledFor, todayKey)}`
           : "Scheduled for current Worry Period"
       );
     } catch (err) {
+      setWorry((prev) =>
+        prev ? { ...prev, scheduled_for: previousScheduledFor } : prev
+      );
       setActionError(getErrorMessage(err, "Could not update schedule."));
-    } finally {
-      setBusy(false);
+    }
+  };
+
+  const handleCategoryChange = async (category: WorryCategory) => {
+    if (!worry) return;
+    const previousCategory = worry.category;
+    setActionError(null);
+    setWorry((prev) => (prev ? { ...prev, category } : prev));
+    try {
+      const updated = await patchWorry(worry.id, { category });
+      setWorry((prev) =>
+        prev ? { ...updated, sub_worries: prev.sub_worries } : prev
+      );
+    } catch (err) {
+      setWorry((prev) =>
+        prev ? { ...prev, category: previousCategory } : prev
+      );
+      setActionError(getErrorMessage(err, "Could not update worry type."));
     }
   };
 
@@ -353,20 +375,24 @@ export default function WorryDetailView() {
         onSaveTitle={handleSaveTitle}
         onSaveNotes={handleSaveNotes}
         onScheduleChange={handleScheduleChange}
+        onCategoryChange={handleCategoryChange}
       />
 
-      <WorryBreakdownCard
-        key={`breakdown-${worry.id}`}
-        worryId={worry.id}
-        subWorries={subWorries}
-        todayKey={todayKey}
-        tomorrowKey={tomorrowKey}
-        parentBusy={busy}
-        onAddSubWorry={addWorry}
-        onToggleSubWorry={handleToggleSubWorry}
-        onReload={loadDetail}
-        onToast={setToast}
-      />
+      {(worry.category === "actionable" || subWorries.length > 0) && (
+        <WorryBreakdownCard
+          key={`breakdown-${worry.id}`}
+          worryId={worry.id}
+          allowCreate={worry.category === "actionable"}
+          subWorries={subWorries}
+          todayKey={todayKey}
+          tomorrowKey={tomorrowKey}
+          parentBusy={busy}
+          onAddSubWorry={addWorry}
+          onToggleSubWorry={handleToggleSubWorry}
+          onReload={loadDetail}
+          onToast={setToast}
+        />
+      )}
 
       <Dialog
         open={confirmDeleteOpen}
@@ -403,6 +429,9 @@ export default function WorryDetailView() {
         open={confirmCompleteOpen}
         openSubCount={openSubCount}
         busy={busy}
+        confirmLabel={
+          worry.category === "non_actionable" ? "Let It Go" : "Resolve Worry"
+        }
         onClose={() => setConfirmCompleteOpen(false)}
         onConfirm={async () => {
           const ok = await executeToggleMain();

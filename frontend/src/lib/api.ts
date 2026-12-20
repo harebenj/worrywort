@@ -3,6 +3,7 @@ import type {
   SubWorrySuggestion,
   User,
   Worry,
+  WorryCategory,
   WorrySettings,
   WorryStatus,
 } from "./types";
@@ -154,6 +155,7 @@ export async function fetchWorry(id: number): Promise<Worry> {
 
 export async function createWorry(payload: {
   content: string;
+  category?: WorryCategory;
   parent_id?: number | null;
   scheduled_for?: string | null;
   notes?: string | null;
@@ -170,6 +172,7 @@ export async function updateWorry(
   updates: {
     content?: string;
     status?: WorryStatus;
+    category?: WorryCategory;
     scheduled_for?: string | null;
     notes?: string | null;
     parent_id?: number | null;

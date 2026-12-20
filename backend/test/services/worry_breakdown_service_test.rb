@@ -14,10 +14,12 @@ class WorryBreakdownServiceTest < ActiveSupport::TestCase
     @worry.sub_worries.create!(content: "Confirm guest list", user: @user)
   end
 
-  test "build_request_payload includes notes and excludes duplicates context" do
+  test "build_request_payload includes notes, category guidance, and excludes duplicates context" do
+    @worry.category = "non_actionable"
     payload = WorryBreakdownService.build_request_payload(@worry)
     text = payload.dig(:contents, 0, :parts, 0, :text)
     assert_includes text, "I won't be ready for my wedding"
+    assert_includes text, "Hypothetical or uncontrollable worry"
     assert_includes text, "Ceremony is in 4 months"
     assert_includes text, "Confirm guest list"
     assert_equal "application/json", payload.dig(:generationConfig, :responseMimeType)

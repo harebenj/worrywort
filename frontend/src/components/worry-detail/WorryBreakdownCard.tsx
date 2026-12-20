@@ -28,6 +28,7 @@ import type { SuggestionTiming, Worry } from "@/lib/types";
 
 interface WorryBreakdownCardProps {
   worryId: number;
+  allowCreate?: boolean;
   subWorries: Worry[];
   todayKey: string;
   tomorrowKey: string;
@@ -44,6 +45,7 @@ interface WorryBreakdownCardProps {
 
 export default function WorryBreakdownCard({
   worryId,
+  allowCreate = true,
   subWorries,
   todayKey,
   tomorrowKey,
@@ -207,37 +209,42 @@ export default function WorryBreakdownCard({
             <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
               <AccountTreeRoundedIcon color="primary" />
               <Box>
-                <Typography variant="h6">Break Down Into Sub-Worries</Typography>
+                <Typography variant="h6">
+                  {allowCreate ? "Break Down Into Sub-Worries" : "Existing Sub-Worries"}
+                </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  Split this worry into smaller actionable steps for now or a
-                  later Worry Period.
+                  {allowCreate
+                    ? "Split this worry into smaller actionable steps for now or a later Worry Period."
+                    : "Earlier steps linked to this worry—switch back to Actionable if you want to add more."}
                 </Typography>
               </Box>
             </Stack>
 
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={
-                suggestionsLoading ? (
-                  <CircularProgress size={16} color="inherit" />
-                ) : (
-                  <AutoAwesomeRoundedIcon fontSize="small" />
-                )
-              }
-              onClick={() => void handleSuggestSteps()}
-              disabled={suggestionsLoading || addingSuggestions || parentBusy}
-              sx={{ flexShrink: 0, borderRadius: "10px" }}
-            >
-              {suggestionsLoading
-                ? "Thinking..."
-                : suggestions.length > 0
-                  ? "Suggest again"
-                  : "Suggest steps"}
-            </Button>
+            {allowCreate && (
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={
+                  suggestionsLoading ? (
+                    <CircularProgress size={16} color="inherit" />
+                  ) : (
+                    <AutoAwesomeRoundedIcon fontSize="small" />
+                  )
+                }
+                onClick={() => void handleSuggestSteps()}
+                disabled={suggestionsLoading || addingSuggestions || parentBusy}
+                sx={{ flexShrink: 0, borderRadius: "10px" }}
+              >
+                {suggestionsLoading
+                  ? "Thinking..."
+                  : suggestions.length > 0
+                    ? "Suggest again"
+                    : "Suggest steps"}
+              </Button>
+            )}
           </Stack>
 
-          {suggestionsError && (
+          {allowCreate && suggestionsError && (
             <Alert
               severity="error"
               onClose={() => setSuggestionsError(null)}
@@ -247,7 +254,7 @@ export default function WorryBreakdownCard({
             </Alert>
           )}
 
-          {suggestions.length > 0 && (
+          {allowCreate && suggestions.length > 0 && (
             <SubWorrySuggestionsPanel
               suggestions={suggestions}
               adding={addingSuggestions}
@@ -270,111 +277,117 @@ export default function WorryBreakdownCard({
             />
           )}
 
-          <Box
-            component="form"
-            onSubmit={handleManualSubmit}
-            sx={{
-              p: 2,
-              borderRadius: "12px",
-              bgcolor: "#FAF6F7",
-              border: "1px solid #EFE3E6",
-            }}
-          >
-            <Stack spacing={1.5}>
-              {subError && (
-                <Alert severity="error" sx={{ borderRadius: "12px" }}>
-                  {subError}
-                </Alert>
-              )}
+          {allowCreate && (
+            <Box
+              component="form"
+              onSubmit={handleManualSubmit}
+              sx={{
+                p: 2,
+                borderRadius: "12px",
+                bgcolor: "#FAF6F7",
+                border: "1px solid #EFE3E6",
+              }}
+            >
+              <Stack spacing={1.5}>
+                {subError && (
+                  <Alert severity="error" sx={{ borderRadius: "12px" }}>
+                    {subError}
+                  </Alert>
+                )}
 
-              <TextField
-                label="New sub-worry or smaller step"
-                placeholder="e.g., Text about job, Book florist call..."
-                multiline
-                minRows={2}
-                maxRows={6}
-                fullWidth
-                value={subContent}
-                onChange={(e) => setSubContent(e.target.value)}
-                sx={{ bgcolor: "#FFFFFF", borderRadius: "16px" }}
-              />
-
-              <Stack
-                direction="row"
-                spacing={1}
-                useFlexGap
-                sx={{ flexWrap: "wrap", alignItems: "center" }}
-              >
-                <Chip
-                  size="small"
-                  label="This Worry Period"
-                  clickable
-                  onClick={() => setSubScheduleMode("today")}
-                  color={subScheduleMode === "today" ? "primary" : "default"}
-                  variant={subScheduleMode === "today" ? "filled" : "outlined"}
+                <TextField
+                  label="New sub-worry or smaller step"
+                  placeholder="e.g., Text about job, Book florist call..."
+                  multiline
+                  minRows={2}
+                  maxRows={6}
+                  fullWidth
+                  value={subContent}
+                  onChange={(e) => setSubContent(e.target.value)}
+                  sx={{ bgcolor: "#FFFFFF", borderRadius: "16px" }}
                 />
-                {tomorrowKey && (
+
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  useFlexGap
+                  sx={{ flexWrap: "wrap", alignItems: "center" }}
+                >
                   <Chip
                     size="small"
-                    label={`Next (${formatScheduledDateLabel(tomorrowKey, todayKey)})`}
+                    label="This Worry Period"
                     clickable
-                    onClick={() => setSubScheduleMode("tomorrow")}
-                    color={
-                      subScheduleMode === "tomorrow" ? "primary" : "default"
-                    }
+                    onClick={() => setSubScheduleMode("today")}
+                    color={subScheduleMode === "today" ? "primary" : "default"}
                     variant={
-                      subScheduleMode === "tomorrow" ? "filled" : "outlined"
+                      subScheduleMode === "today" ? "filled" : "outlined"
                     }
                   />
+                  {tomorrowKey && (
+                    <Chip
+                      size="small"
+                      label={`Next (${formatScheduledDateLabel(tomorrowKey, todayKey)})`}
+                      clickable
+                      onClick={() => setSubScheduleMode("tomorrow")}
+                      color={
+                        subScheduleMode === "tomorrow" ? "primary" : "default"
+                      }
+                      variant={
+                        subScheduleMode === "tomorrow" ? "filled" : "outlined"
+                      }
+                    />
+                  )}
+                  <Chip
+                    size="small"
+                    label="Pick date"
+                    clickable
+                    onClick={() => {
+                      setSubScheduleMode("custom");
+                      if (!subCustomDate && (tomorrowKey || todayKey)) {
+                        setSubCustomDate(tomorrowKey || todayKey);
+                      }
+                    }}
+                    color={subScheduleMode === "custom" ? "primary" : "default"}
+                    variant={
+                      subScheduleMode === "custom" ? "filled" : "outlined"
+                    }
+                  />
+                </Stack>
+
+                {subScheduleMode === "custom" && (
+                  <Box sx={{ maxWidth: 260 }}>
+                    <DatePickerField
+                      label="Date"
+                      value={subCustomDate}
+                      minDate={todayKey}
+                      todayDate={todayKey}
+                      disabled={subSubmitting}
+                      onChange={(dateKey) => setSubCustomDate(dateKey)}
+                    />
+                  </Box>
                 )}
-                <Chip
-                  size="small"
-                  label="Pick date"
-                  clickable
-                  onClick={() => {
-                    setSubScheduleMode("custom");
-                    if (!subCustomDate && (tomorrowKey || todayKey)) {
-                      setSubCustomDate(tomorrowKey || todayKey);
-                    }
-                  }}
-                  color={subScheduleMode === "custom" ? "primary" : "default"}
-                  variant={subScheduleMode === "custom" ? "filled" : "outlined"}
-                />
-              </Stack>
 
-              {subScheduleMode === "custom" && (
-                <Box sx={{ maxWidth: 260 }}>
-                  <DatePickerField
-                    label="Date"
-                    value={subCustomDate}
-                    minDate={todayKey}
-                    todayDate={todayKey}
+                <Box>
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    color="primary"
+                    size="small"
                     disabled={subSubmitting}
-                    onChange={(dateKey) => setSubCustomDate(dateKey)}
-                  />
+                    startIcon={
+                      subSubmitting ? (
+                        <CircularProgress size={16} color="inherit" />
+                      ) : (
+                        <AddRoundedIcon />
+                      )
+                    }
+                  >
+                    {subSubmitting ? "Adding..." : "Add Sub-Worry"}
+                  </Button>
                 </Box>
-              )}
-
-              <Box>
-                <Button
-                  type="submit"
-                  variant="contained"
-                  color="primary"
-                  size="small"
-                  disabled={subSubmitting}
-                  startIcon={
-                    subSubmitting ? (
-                      <CircularProgress size={16} color="inherit" />
-                    ) : (
-                      <AddRoundedIcon />
-                    )
-                  }
-                >
-                  {subSubmitting ? "Adding..." : "Add Sub-Worry"}
-                </Button>
-              </Box>
-            </Stack>
-          </Box>
+              </Stack>
+            </Box>
+          )}
 
           {subWorries.length > 0 && (
             <Stack spacing={1}>

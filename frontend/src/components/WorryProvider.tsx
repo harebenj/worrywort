@@ -28,10 +28,17 @@ import {
   isScheduledForFuture,
   type WorryScheduleStatus,
 } from "@/lib/time";
-import type { User, Worry, WorrySettings, WorryStatus } from "@/lib/types";
+import type {
+  User,
+  Worry,
+  WorryCategory,
+  WorrySettings,
+  WorryStatus,
+} from "@/lib/types";
 
 interface CreateWorryInput {
   content: string;
+  category?: WorryCategory;
   parent_id?: number | null;
   scheduled_for?: string | null;
   notes?: string | null;
@@ -40,6 +47,7 @@ interface CreateWorryInput {
 interface UpdateWorryInput {
   content?: string;
   status?: WorryStatus;
+  category?: WorryCategory;
   scheduled_for?: string | null;
   notes?: string | null;
 }

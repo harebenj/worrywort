@@ -13,17 +13,27 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import AddRoundedIcon from "@mui/icons-material/AddRounded";
+import BoltRoundedIcon from "@mui/icons-material/BoltRounded";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import CloudQueueRoundedIcon from "@mui/icons-material/CloudQueueRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import EventRoundedIcon from "@mui/icons-material/EventRounded";
 import NotesRoundedIcon from "@mui/icons-material/NotesRounded";
+import PsychologyRoundedIcon from "@mui/icons-material/PsychologyRounded";
 import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
 import DatePickerField from "@/components/DatePickerField";
 import { formatScheduledDateLabel } from "@/lib/time";
-import type { Worry } from "@/lib/types";
+import type { Worry, WorryCategory } from "@/lib/types";
+
+const NON_ACTIONABLE_PROMPTS = [
+  "Is this happening right now, or is it a 'what if'?",
+  "What would I tell a close friend with this worry?",
+  "What is a realistic middle-ground outcome?",
+] as const;
 
 interface WorryMainCardProps {
   worry: Worry;
@@ -38,6 +48,7 @@ interface WorryMainCardProps {
   onSaveTitle: (content: string) => Promise<boolean>;
   onSaveNotes: (notes: string | null) => Promise<boolean>;
   onScheduleChange: (scheduledFor: string | null) => Promise<void>;
+  onCategoryChange: (category: WorryCategory) => Promise<void>;
 }
 
 export default function WorryMainCard({
@@ -53,13 +64,18 @@ export default function WorryMainCard({
   onSaveTitle,
   onSaveNotes,
   onScheduleChange,
+  onCategoryChange,
 }: WorryMainCardProps) {
   const [editingTitle, setEditingTitle] = React.useState(false);
   const [titleDraft, setTitleDraft] = React.useState(worry.content);
   const [notesDraft, setNotesDraft] = React.useState<string | null>(null);
   const [customDateOpen, setCustomDateOpen] = React.useState(false);
+  const [hypotheticalScheduleOpen, setHypotheticalScheduleOpen] =
+    React.useState(false);
 
   const isCompleted = worry.status === "completed";
+  const isHypothetical = worry.category === "non_actionable";
+  const resolveActionLabel = isHypothetical ? "Let It Go" : "Resolve Worry";
   const currentNotes = notesDraft ?? worry.notes ?? "";
   const notesDirty =
     notesDraft !== null && notesDraft !== (worry.notes ?? "");
@@ -78,6 +94,12 @@ export default function WorryMainCard({
     if (ok) {
       setNotesDraft(null);
     }
+  };
+
+  const handleInsertPrompt = (prompt: string) => {
+    const trimmed = currentNotes.trimEnd();
+    const prefix = trimmed ? `${trimmed}\n\n` : "";
+    setNotesDraft(`${prefix}${prompt}\n`);
   };
 
   return (
@@ -225,7 +247,7 @@ export default function WorryMainCard({
                     onClick={onToggleResolve}
                     sx={{ minHeight: 36 }}
                   >
-                    Resolve Worry
+                    {resolveActionLabel}
                   </Button>
                 )}
               </Stack>
@@ -244,7 +266,7 @@ export default function WorryMainCard({
                   onClick={onToggleResolve}
                   disabled={busy}
                 >
-                  Resolve Worry
+                  {resolveActionLabel}
                 </Button>
               }
             >
@@ -255,18 +277,43 @@ export default function WorryMainCard({
 
           <Divider />
 
-          {/* Schedule for Worry Period */}
-          <Box>
+          {/* Step 1: Worry Type (Actionable vs Hypothetical) */}
+          <Box
+            sx={
+              worry.category === null
+                ? {
+                    p: 2,
+                    borderRadius: "12px",
+                    bgcolor: "#FAF6F7",
+                    border: "1px dashed #D7A8B4",
+                  }
+                : undefined
+            }
+          >
             <Stack
               direction="row"
               spacing={1}
-              sx={{ alignItems: "center", mb: 1 }}
+              sx={{ alignItems: "center", mb: 0.75 }}
             >
-              <EventRoundedIcon fontSize="small" color="primary" />
+              <PsychologyRoundedIcon fontSize="small" color="primary" />
               <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                Worry Period Schedule
+                {worry.category === null
+                  ? "Step 1 · Is this actionable or hypothetical?"
+                  : "Worry Type"}
               </Typography>
             </Stack>
+
+            {worry.category === null && (
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ mb: 1.5 }}
+              >
+                Choose how to handle this during Worry Period so we can guide
+                the next step:
+              </Typography>
+            )}
+
             <Stack
               direction="row"
               spacing={1}
@@ -274,71 +321,116 @@ export default function WorryMainCard({
               sx={{ flexWrap: "wrap", alignItems: "center" }}
             >
               <Chip
-                label="Current Worry Period"
+                icon={<BoltRoundedIcon fontSize="small" />}
+                label="Actionable"
                 clickable
-                disabled={busy}
-                onClick={() => {
-                  setCustomDateOpen(false);
-                  void onScheduleChange(null);
-                }}
-                color={!isFuture ? "primary" : "default"}
-                variant={!isFuture ? "filled" : "outlined"}
-              />
-              {tomorrowKey && (
-                <Chip
-                  label={formatScheduledDateLabel(tomorrowKey, todayKey)}
-                  clickable
-                  disabled={busy}
-                  onClick={() => {
-                    setCustomDateOpen(false);
-                    void onScheduleChange(tomorrowKey);
-                  }}
-                  color={
-                    worry.scheduled_for === tomorrowKey ? "primary" : "default"
-                  }
-                  variant={
-                    worry.scheduled_for === tomorrowKey ? "filled" : "outlined"
-                  }
-                />
-              )}
-              <Chip
-                label={
-                  isFuture && worry.scheduled_for !== tomorrowKey
-                    ? formatScheduledDateLabel(worry.scheduled_for, todayKey)
-                    : "Pick date"
+                onClick={() =>
+                  void onCategoryChange(
+                    worry.category === "actionable" ? null : "actionable"
+                  )
                 }
+                color={worry.category === "actionable" ? "primary" : "default"}
+                variant={
+                  worry.category === "actionable" ? "filled" : "outlined"
+                }
+              />
+              <Chip
+                icon={<CloudQueueRoundedIcon fontSize="small" />}
+                label="Hypothetical / Out of my control"
                 clickable
-                disabled={busy}
-                onClick={() => setCustomDateOpen((prev) => !prev)}
+                onClick={() =>
+                  void onCategoryChange(
+                    worry.category === "non_actionable"
+                      ? null
+                      : "non_actionable"
+                  )
+                }
                 color={
-                  customDateOpen ||
-                  (isFuture && worry.scheduled_for !== tomorrowKey)
-                    ? "primary"
-                    : "default"
+                  worry.category === "non_actionable" ? "secondary" : "default"
                 }
                 variant={
-                  customDateOpen ||
-                  (isFuture && worry.scheduled_for !== tomorrowKey)
-                    ? "filled"
-                    : "outlined"
+                  worry.category === "non_actionable" ? "filled" : "outlined"
                 }
               />
             </Stack>
 
-            {customDateOpen && (
-              <Box sx={{ mt: 1.5, maxWidth: 260 }}>
-                <DatePickerField
-                  label="Schedule date"
-                  value={worry.scheduled_for ?? todayKey}
-                  minDate={todayKey}
-                  todayDate={todayKey}
-                  disabled={busy}
-                  onChange={(dateKey) => {
-                    if (dateKey) {
-                      void onScheduleChange(dateKey);
-                    }
-                  }}
-                />
+            {worry.category === "actionable" && (
+              <Box
+                sx={{
+                  mt: 1.25,
+                  p: 1.5,
+                  borderRadius: "12px",
+                  bgcolor: "#FAF6F7",
+                  border: "1px solid #EFE3E6",
+                }}
+              >
+                <Typography
+                  variant="caption"
+                  color="primary.dark"
+                  sx={{ fontWeight: 700, display: "block" }}
+                >
+                  Problem-Solving Focus
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Pick one realistic next step or break this into smaller
+                  sub-worries below, or reschedule it once you’ve thought it
+                  through.
+                </Typography>
+              </Box>
+            )}
+
+            {worry.category === "non_actionable" && (
+              <Box
+                sx={{
+                  mt: 1.25,
+                  p: 1.5,
+                  borderRadius: "12px",
+                  bgcolor: "#F5F3F8",
+                  border: "1px solid #DFD8EA",
+                }}
+              >
+                <Typography
+                  variant="caption"
+                  sx={{ fontWeight: 700, color: "#4A3B5C", display: "block" }}
+                >
+                  Reality-Check & Let Go
+                </Typography>
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ mb: 1 }}
+                >
+                  Hypothetical or uncontrollable worries can’t be fixed on a
+                  to-do list. Try reflecting on one of these below, then tap{" "}
+                  <strong>Let It Go</strong>:
+                </Typography>
+                <Stack
+                  direction="row"
+                  spacing={0.75}
+                  useFlexGap
+                  sx={{ flexWrap: "wrap" }}
+                >
+                  {NON_ACTIONABLE_PROMPTS.map((prompt) => (
+                    <Chip
+                      key={prompt}
+                      size="small"
+                      icon={<AddRoundedIcon fontSize="small" />}
+                      label={prompt}
+                      clickable
+                      onClick={() => handleInsertPrompt(prompt)}
+                      variant="outlined"
+                      sx={{
+                        bgcolor: "#FFFFFF",
+                        borderColor: "#D2C8E0",
+                        height: "auto",
+                        py: 0.4,
+                        "& .MuiChip-label": {
+                          whiteSpace: "normal",
+                        },
+                      }}
+                    />
+                  ))}
+                </Stack>
               </Box>
             )}
           </Box>
@@ -352,7 +444,9 @@ export default function WorryMainCard({
             >
               <NotesRoundedIcon fontSize="small" color="primary" />
               <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                Notes & Next Thoughts
+                {isHypothetical
+                  ? "Notes & Reality-Check"
+                  : "Notes & Next Thoughts"}
               </Typography>
             </Stack>
             <TextField
@@ -360,7 +454,11 @@ export default function WorryMainCard({
               minRows={3}
               maxRows={8}
               fullWidth
-              placeholder="Jot down context, options, or what you've already tried..."
+              placeholder={
+                isHypothetical
+                  ? "Write out a calmer, more realistic perspective—or tap a reflection prompt above..."
+                  : "Jot down context, options, or thoughts to revisit..."
+              }
               value={currentNotes}
               onChange={(e) => setNotesDraft(e.target.value)}
             />
@@ -375,6 +473,127 @@ export default function WorryMainCard({
                   Save Notes
                 </Button>
               </Box>
+            )}
+          </Box>
+
+          {/* Reschedule for Later Worry Period */}
+          <Box>
+            {isHypothetical && !isFuture && !hypotheticalScheduleOpen ? (
+              <Box>
+                <Button
+                  size="small"
+                  variant="text"
+                  color="inherit"
+                  startIcon={<EventRoundedIcon fontSize="small" />}
+                  onClick={() => setHypotheticalScheduleOpen(true)}
+                  sx={{ color: "text.secondary", px: 0.5 }}
+                >
+                  Need to defer to tomorrow’s Worry Period?
+                </Button>
+              </Box>
+            ) : (
+              <>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{ alignItems: "center", mb: 0.5 }}
+                >
+                  <EventRoundedIcon fontSize="small" color="primary" />
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                    Reschedule for Later
+                  </Typography>
+                </Stack>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: "block", mb: 1 }}
+                >
+                  {isHypothetical
+                    ? "Try letting hypothetical worries go today if you can—or move this if your Worry Period time ran out."
+                    : "Need more time to think this through or wait for a better day to act? Move it to a future Worry Period."}
+                </Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  useFlexGap
+                  sx={{ flexWrap: "wrap", alignItems: "center" }}
+                >
+                  <Chip
+                    label="Current Worry Period"
+                    clickable
+                    disabled={busy}
+                    onClick={() => {
+                      setCustomDateOpen(false);
+                      void onScheduleChange(null);
+                    }}
+                    color={!isFuture ? "primary" : "default"}
+                    variant={!isFuture ? "filled" : "outlined"}
+                  />
+                  {tomorrowKey && (
+                    <Chip
+                      label={formatScheduledDateLabel(tomorrowKey, todayKey)}
+                      clickable
+                      disabled={busy}
+                      onClick={() => {
+                        setCustomDateOpen(false);
+                        void onScheduleChange(tomorrowKey);
+                      }}
+                      color={
+                        worry.scheduled_for === tomorrowKey
+                          ? "primary"
+                          : "default"
+                      }
+                      variant={
+                        worry.scheduled_for === tomorrowKey
+                          ? "filled"
+                          : "outlined"
+                      }
+                    />
+                  )}
+                  <Chip
+                    label={
+                      isFuture && worry.scheduled_for !== tomorrowKey
+                        ? formatScheduledDateLabel(
+                            worry.scheduled_for,
+                            todayKey
+                          )
+                        : "Pick date"
+                    }
+                    clickable
+                    disabled={busy}
+                    onClick={() => setCustomDateOpen((prev) => !prev)}
+                    color={
+                      customDateOpen ||
+                      (isFuture && worry.scheduled_for !== tomorrowKey)
+                        ? "primary"
+                        : "default"
+                    }
+                    variant={
+                      customDateOpen ||
+                      (isFuture && worry.scheduled_for !== tomorrowKey)
+                        ? "filled"
+                        : "outlined"
+                    }
+                  />
+                </Stack>
+
+                {customDateOpen && (
+                  <Box sx={{ mt: 1.5, maxWidth: 260 }}>
+                    <DatePickerField
+                      label="Schedule date"
+                      value={worry.scheduled_for ?? todayKey}
+                      minDate={todayKey}
+                      todayDate={todayKey}
+                      disabled={busy}
+                      onChange={(dateKey) => {
+                        if (dateKey) {
+                          void onScheduleChange(dateKey);
+                        }
+                      }}
+                    />
+                  </Box>
+                )}
+              </>
             )}
           </Box>
         </Stack>

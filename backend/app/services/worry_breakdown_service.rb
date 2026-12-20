@@ -35,6 +35,11 @@ class WorryBreakdownService
     prompt_lines = [
       "Worry: #{worry.content}"
     ]
+    if worry.category == "actionable"
+      prompt_lines << "Category: Actionable problem (suggest concrete, practical problem-solving steps)."
+    elsif worry.category == "non_actionable"
+      prompt_lines << "Category: Hypothetical or uncontrollable worry (suggest gentle CBT reality-checks, perspective shifts, or calming grounding steps rather than pretending to control the uncontrollable)."
+    end
     prompt_lines << "Parent worry context: #{worry.parent.content}" if worry.parent.present?
     prompt_lines << "User notes: #{worry.notes}" if worry.notes.present?
     if existing.any?

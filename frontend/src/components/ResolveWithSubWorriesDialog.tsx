@@ -13,6 +13,7 @@ interface ResolveWithSubWorriesDialogProps {
   worryContent?: string;
   openSubCount: number;
   busy?: boolean;
+  confirmLabel?: string;
   onClose: () => void;
   onConfirm: () => void | Promise<void>;
 }
@@ -22,6 +23,7 @@ export default function ResolveWithSubWorriesDialog({
   worryContent,
   openSubCount,
   busy = false,
+  confirmLabel = "Resolve Worry",
   onClose,
   onConfirm,
 }: ResolveWithSubWorriesDialogProps) {
@@ -62,7 +64,7 @@ export default function ResolveWithSubWorriesDialog({
           disabled={busy}
           onClick={() => void onConfirm()}
         >
-          {busy ? "Resolving..." : "Resolve Worry"}
+          {busy ? "Saving..." : confirmLabel}
         </Button>
       </DialogActions>
     </Dialog>
