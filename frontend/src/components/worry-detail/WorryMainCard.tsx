@@ -22,10 +22,12 @@ import NotesRoundedIcon from "@mui/icons-material/NotesRounded";
 import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
 import SpaRoundedIcon from "@mui/icons-material/SpaRounded";
 import SpeedRoundedIcon from "@mui/icons-material/SpeedRounded";
+import AutosaveStatus from "@/components/AutosaveStatus";
 import IntensityPicker from "@/components/IntensityPicker";
 import DistressSkillsCallout from "@/components/worry-detail/DistressSkillsCallout";
 import WorryCategorySection from "@/components/worry-detail/WorryCategorySection";
 import WorryScheduleSection from "@/components/worry-detail/WorryScheduleSection";
+import { useAutosavedText } from "@/hooks/useAutosavedText";
 import { formatIntensitySummary } from "@/lib/intensity";
 import type { Worry, WorryCategory } from "@/lib/types";
 import { ROSE_BADGE_SX, SAGE_BADGE_SX } from "@/theme/chipStyles";
@@ -67,16 +69,19 @@ export default function WorryMainCard({
 }: WorryMainCardProps) {
   const [editingTitle, setEditingTitle] = React.useState(false);
   const [titleDraft, setTitleDraft] = React.useState(worry.content);
-  const [notesDraft, setNotesDraft] = React.useState<string | null>(null);
+
+  const notesField = useAutosavedText({
+    initialValue: worry.notes,
+    onSave: onSaveNotes,
+  });
 
   const isCompleted = worry.status === "completed";
   const isHypothetical = worry.category === "non_actionable";
   const resolveActionLabel = isHypothetical ? "Let It Go" : "Resolve Worry";
-  const currentNotes = notesDraft ?? worry.notes ?? "";
-  const notesDirty =
-    notesDraft !== null && notesDraft !== (worry.notes ?? "");
   const showNotesSection =
-    isCompleted || worry.category !== null || currentNotes.trim().length > 0;
+    isCompleted ||
+    worry.category !== null ||
+    notesField.value.trim().length > 0;
   const showScheduleSection =
     !isCompleted && (worry.category !== null || isFuture);
   const completedIntensityLabel = formatIntensitySummary(
@@ -99,17 +104,18 @@ export default function WorryMainCard({
     }
   };
 
-  const handleConfirmNotes = async () => {
-    const ok = await onSaveNotes(currentNotes.trim() ? currentNotes : null);
-    if (ok) {
-      setNotesDraft(null);
-    }
+  const handleAppendToNotes = (snippet: string, trailingNewline = false) => {
+    notesField.append(snippet, { trailingNewline });
   };
 
-  const handleAppendToNotes = (snippet: string, trailingNewline = false) => {
-    const trimmed = currentNotes.trimEnd();
-    const prefix = trimmed ? `${trimmed}\n\n` : "";
-    setNotesDraft(`${prefix}${snippet}${trailingNewline ? "\n" : ""}`);
+  const handleResolveWithFlush = async () => {
+    await notesField.flush();
+    onToggleResolve();
+  };
+
+  const handleFadeWithFlush = async () => {
+    await notesField.flush();
+    onMarkFaded();
   };
 
   return (
@@ -343,7 +349,7 @@ export default function WorryMainCard({
                 size="small"
                 disabled={busy}
                 startIcon={<SpaRoundedIcon fontSize="small" />}
-                onClick={onMarkFaded}
+                onClick={() => void handleFadeWithFlush()}
                 sx={{
                   flexShrink: 0,
                   bgcolor: "#FFFFFF",
@@ -375,14 +381,21 @@ export default function WorryMainCard({
               <Stack
                 direction="row"
                 spacing={1}
-                sx={{ alignItems: "center", mb: 1 }}
+                sx={{
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  mb: 1,
+                }}
               >
-                <NotesRoundedIcon fontSize="small" color="primary" />
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  {isHypothetical
-                    ? "Notes & Reality-Check"
-                    : "Notes & Next Thoughts"}
-                </Typography>
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                  <NotesRoundedIcon fontSize="small" color="primary" />
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                    {isHypothetical
+                      ? "Notes & Reality-Check"
+                      : "Notes & Next Thoughts"}
+                  </Typography>
+                </Stack>
+                <AutosaveStatus state={notesField.saveState} />
               </Stack>
               <TextField
                 multiline
@@ -394,22 +407,10 @@ export default function WorryMainCard({
                     ? "Write out a calmer, more realistic perspective—or tap a reflection prompt above..."
                     : "Jot down context, options, or thoughts to revisit..."
                 }
-                value={currentNotes}
-                onChange={(e) => setNotesDraft(e.target.value)}
+                value={notesField.value}
+                onChange={(e) => notesField.setValue(e.target.value)}
+                onBlur={() => void notesField.flush()}
               />
-              {notesDirty && (
-                <Box sx={{ mt: 1.25 }}>
-                  <Button
-                    variant="outlined"
-                    color="primary"
-                    size="small"
-                    disabled={busy}
-                    onClick={() => void handleConfirmNotes()}
-                  >
-                    Save Notes
-                  </Button>
-                </Box>
-              )}
             </Box>
           )}
 
@@ -434,7 +435,7 @@ export default function WorryMainCard({
                 <Button
                   color="inherit"
                   size="small"
-                  onClick={onToggleResolve}
+                  onClick={() => void handleResolveWithFlush()}
                   disabled={busy}
                 >
                   {resolveActionLabel}
@@ -460,7 +461,7 @@ export default function WorryMainCard({
                   color="primary"
                   disabled={busy}
                   startIcon={<CheckRoundedIcon />}
-                  onClick={onToggleResolve}
+                  onClick={() => void handleResolveWithFlush()}
                   sx={{
                     width: { xs: "100%", sm: "auto" },
                   }}

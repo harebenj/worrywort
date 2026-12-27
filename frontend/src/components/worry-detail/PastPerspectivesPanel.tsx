@@ -10,9 +10,11 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import PastWorryDetailDialog from "@/components/worry-detail/PastWorryDetailDialog";
 import { findSimilarWorries, getErrorMessage } from "@/lib/api";
 import { formatIntensitySummary } from "@/lib/intensity";
-import type { SimilarWorriesResult } from "@/lib/types";
+import type { SimilarWorriesResult, SimilarWorryMatch } from "@/lib/types";
 import {
   READONLY_BADGE_SX,
   ROSE_BADGE_SX,
@@ -36,6 +38,8 @@ export default function PastPerspectivesPanel({
   const [result, setResult] = React.useState<SimilarWorriesResult | null>(null);
   const [expanded, setExpanded] = React.useState(false);
   const [copiedId, setCopiedId] = React.useState<number | null>(null);
+  const [inspectMatch, setInspectMatch] =
+    React.useState<SimilarWorryMatch | null>(null);
 
   const isPlum = variant === "non_actionable";
   const borderColor = isPlum ? "#D2C8E0" : "#DFC5CC";
@@ -222,33 +226,55 @@ export default function PastPerspectivesPanel({
                           >
                             {match.notes}
                           </Typography>
-                          <Box sx={{ mt: 0.75 }}>
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              color="inherit"
-                              startIcon={
-                                <ContentCopyRoundedIcon fontSize="small" />
-                              }
-                              onClick={() => {
-                                onCopyToNotes(
-                                  `Past perspective ("${match.content}"):\n${match.notes}`
-                                );
-                                setCopiedId(match.id);
-                              }}
-                              sx={{
-                                borderColor,
-                                color: accentColor,
-                                bgcolor: "#FFFFFF",
-                              }}
-                            >
-                              {copiedId === match.id
-                                ? "Copied to notes"
-                                : "Use this perspective"}
-                            </Button>
-                          </Box>
                         </Box>
                       )}
+
+                      <Stack
+                        direction="row"
+                        spacing={1}
+                        useFlexGap
+                        sx={{ flexWrap: "wrap", alignItems: "center", pt: 0.25 }}
+                      >
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          color="inherit"
+                          startIcon={<VisibilityOutlinedIcon fontSize="small" />}
+                          onClick={() => setInspectMatch(match)}
+                          sx={{
+                            borderColor,
+                            color: accentColor,
+                            bgcolor: "#FFFFFF",
+                          }}
+                        >
+                          View details
+                        </Button>
+                        {match.notes && (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            color="inherit"
+                            startIcon={
+                              <ContentCopyRoundedIcon fontSize="small" />
+                            }
+                            onClick={() => {
+                              onCopyToNotes(
+                                `Past perspective ("${match.content}"):\n${match.notes}`
+                              );
+                              setCopiedId(match.id);
+                            }}
+                            sx={{
+                              borderColor,
+                              color: accentColor,
+                              bgcolor: "#FFFFFF",
+                            }}
+                          >
+                            {copiedId === match.id
+                              ? "Copied to notes"
+                              : "Use this perspective"}
+                          </Button>
+                        )}
+                      </Stack>
                     </Stack>
                   </Box>
                 );
@@ -257,6 +283,11 @@ export default function PastPerspectivesPanel({
           )}
         </Box>
       )}
+      <PastWorryDetailDialog
+        match={inspectMatch}
+        onClose={() => setInspectMatch(null)}
+        onCopyToNotes={onCopyToNotes}
+      />
     </Box>
   );
 }

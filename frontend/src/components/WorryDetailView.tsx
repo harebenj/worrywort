@@ -176,18 +176,18 @@ export default function WorryDetailView() {
 
   const handleSaveNotes = async (notes: string | null): Promise<boolean> => {
     if (!worry) return false;
-    setBusy(true);
     setActionError(null);
     try {
-      await patchWorry(worry.id, { notes });
-      await loadDetail();
-      setToast("Notes saved");
+      const updated = await patchWorry(worry.id, { notes });
+      setWorry((prev) =>
+        prev
+          ? { ...prev, notes: updated.notes, updated_at: updated.updated_at }
+          : prev
+      );
       return true;
     } catch (err) {
       setActionError(getErrorMessage(err, "Could not save notes."));
       return false;
-    } finally {
-      setBusy(false);
     }
   };
 

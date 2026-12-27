@@ -61,6 +61,26 @@ export default function ReappraiseView() {
   const activeAppraisal =
     activeIndex >= 0 ? pendingAppraisals[activeIndex] : null;
 
+  const handleSaveDraft = async (
+    appraisalId: number,
+    updates: {
+      classification?: AppraisalClassification;
+      fact_response?: AppraisalFactResponse;
+      reappraisal?: string | null;
+      reappraisal_prompt_used?: string | null;
+      review_intensity?: number | null;
+    }
+  ): Promise<boolean> => {
+    setActionError(null);
+    try {
+      await patchAppraisal(appraisalId, updates);
+      return true;
+    } catch (err) {
+      setActionError(getErrorMessage(err, "Could not autosave draft."));
+      return false;
+    }
+  };
+
   const handleComplete = async (payload: {
     classification: Exclude<AppraisalClassification, null>;
     factResponse: AppraisalFactResponse;
@@ -244,6 +264,9 @@ export default function ReappraiseView() {
           key={activeAppraisal.id}
           appraisal={activeAppraisal}
           busy={busy}
+          onSaveDraft={(updates) =>
+            handleSaveDraft(activeAppraisal.id, updates)
+          }
           onComplete={handleComplete}
           onDelete={handleDelete}
         />

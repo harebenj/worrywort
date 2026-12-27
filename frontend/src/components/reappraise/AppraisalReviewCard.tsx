@@ -22,7 +22,9 @@ import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import FactCheckRoundedIcon from "@mui/icons-material/FactCheckRounded";
 import PsychologyRoundedIcon from "@mui/icons-material/PsychologyRounded";
 import SpaRoundedIcon from "@mui/icons-material/SpaRounded";
+import AutosaveStatus from "@/components/AutosaveStatus";
 import IntensityPicker from "@/components/IntensityPicker";
+import { useAutosavedText } from "@/hooks/useAutosavedText";
 import type {
   Appraisal,
   AppraisalClassification,
@@ -44,6 +46,13 @@ export const PSYCHOLOGIST_REAPPRAISAL_PROMPTS = [
 interface AppraisalReviewCardProps {
   appraisal: Appraisal;
   busy: boolean;
+  onSaveDraft: (updates: {
+    classification?: AppraisalClassification;
+    fact_response?: AppraisalFactResponse;
+    reappraisal?: string | null;
+    reappraisal_prompt_used?: string | null;
+    review_intensity?: number | null;
+  }) => Promise<boolean>;
   onComplete: (payload: {
     classification: Exclude<AppraisalClassification, null>;
     factResponse: AppraisalFactResponse;
@@ -59,6 +68,7 @@ interface AppraisalReviewCardProps {
 export default function AppraisalReviewCard({
   appraisal,
   busy,
+  onSaveDraft,
   onComplete,
   onDelete,
 }: AppraisalReviewCardProps) {
@@ -66,9 +76,6 @@ export default function AppraisalReviewCard({
     React.useState<AppraisalClassification>(appraisal.classification);
   const [factResponse, setFactResponse] = React.useState<AppraisalFactResponse>(
     appraisal.fact_response
-  );
-  const [reappraisalDraft, setReappraisalDraft] = React.useState(
-    appraisal.reappraisal ?? ""
   );
   const [promptUsed, setPromptUsed] = React.useState<string | null>(
     appraisal.reappraisal_prompt_used
@@ -78,14 +85,40 @@ export default function AppraisalReviewCard({
   );
   const [addToWorryPeriod, setAddToWorryPeriod] = React.useState(false);
 
+  const reappraisalField = useAutosavedText({
+    initialValue: appraisal.reappraisal,
+    onSave: (reappraisal) => onSaveDraft({ reappraisal }),
+  });
+
+  const handleSelectClassification = (
+    next: Exclude<AppraisalClassification, null>
+  ) => {
+    setClassification(next);
+    if (next === "opinion") {
+      setFactResponse(null);
+    }
+    void onSaveDraft({ classification: next });
+  };
+
+  const handleSelectFactResponse = (
+    next: Exclude<AppraisalFactResponse, null>
+  ) => {
+    setFactResponse(next);
+    void onSaveDraft({ fact_response: next });
+  };
+
+  const handleReviewIntensityChange = (next: number | null) => {
+    setReviewIntensity(next);
+    void onSaveDraft({ review_intensity: next });
+  };
+
   const handleInsertPrompt = (prompt: string) => {
     setPromptUsed(prompt);
-    setReappraisalDraft((prev) => {
-      const trimmed = prev.trimEnd();
-      if (trimmed.includes(prompt)) return prev;
-      const prefix = trimmed ? `${trimmed}\n\n` : "";
-      return `${prefix}${prompt}\n`;
+    reappraisalField.append(prompt, {
+      trailingNewline: true,
+      skipIfPresent: true,
     });
+    void onSaveDraft({ reappraisal_prompt_used: prompt });
   };
 
   const canSubmit =
@@ -103,7 +136,8 @@ export default function AppraisalReviewCard({
 
   const handleSave = async () => {
     if (!classification || !canSubmit || busy) return;
-    const trimmedNotes = reappraisalDraft.trim();
+    await reappraisalField.flush();
+    const trimmedNotes = reappraisalField.value.trim();
     const worryContent =
       trimmedNotes || `Follow up on: ${appraisal.situation}`;
 
@@ -241,7 +275,7 @@ export default function AppraisalReviewCard({
                 icon={<FactCheckRoundedIcon fontSize="small" />}
                 label="Fact"
                 clickable
-                onClick={() => setClassification("fact")}
+                onClick={() => handleSelectClassification("fact")}
                 color={classification === "fact" ? "primary" : "default"}
                 variant={classification === "fact" ? "filled" : "outlined"}
                 sx={SELECTOR_CHIP_SX}
@@ -250,7 +284,7 @@ export default function AppraisalReviewCard({
                 icon={<PsychologyRoundedIcon fontSize="small" />}
                 label="Opinion / Interpretation"
                 clickable
-                onClick={() => setClassification("opinion")}
+                onClick={() => handleSelectClassification("opinion")}
                 color={classification === "opinion" ? "secondary" : "default"}
                 variant={classification === "opinion" ? "filled" : "outlined"}
                 sx={SELECTOR_CHIP_SX}
@@ -294,7 +328,7 @@ export default function AppraisalReviewCard({
                     icon={<BuildRoundedIcon fontSize="small" />}
                     label="Problem-Solve"
                     clickable
-                    onClick={() => setFactResponse("problem_solve")}
+                    onClick={() => handleSelectFactResponse("problem_solve")}
                     color={
                       factResponse === "problem_solve" ? "primary" : "default"
                     }
@@ -307,7 +341,7 @@ export default function AppraisalReviewCard({
                     icon={<SpaRoundedIcon fontSize="small" />}
                     label="Accept"
                     clickable
-                    onClick={() => setFactResponse("accept")}
+                    onClick={() => handleSelectFactResponse("accept")}
                     color={factResponse === "accept" ? "primary" : "default"}
                     variant={factResponse === "accept" ? "filled" : "outlined"}
                     sx={SELECTOR_CHIP_SX}
@@ -317,23 +351,35 @@ export default function AppraisalReviewCard({
 
               {factResponse !== null && (
                 <Box>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      mb: 0.75,
+                    }}
+                  >
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                      {factResponse === "problem_solve"
+                        ? "Concrete next step"
+                        : "Acceptance reflection"}
+                    </Typography>
+                    <AutosaveStatus state={reappraisalField.saveState} />
+                  </Stack>
                   <TextField
                     fullWidth
                     multiline
                     minRows={3}
                     maxRows={6}
-                    label={
-                      factResponse === "problem_solve"
-                        ? "Concrete next step"
-                        : "Acceptance reflection"
-                    }
                     placeholder={
                       factResponse === "problem_solve"
                         ? "What is one realistic, fair step you want to take?"
                         : "Acknowledge the reality as-is without piling on extra responsibility or blame..."
                     }
-                    value={reappraisalDraft}
-                    onChange={(e) => setReappraisalDraft(e.target.value)}
+                    value={reappraisalField.value}
+                    onChange={(e) => reappraisalField.setValue(e.target.value)}
+                    onBlur={() => void reappraisalField.flush()}
                   />
 
                   {factResponse === "problem_solve" && !appraisal.linked_worry_id && (
@@ -425,22 +471,38 @@ export default function AppraisalReviewCard({
                 </Stack>
               </Box>
 
-              <TextField
-                fullWidth
-                multiline
-                minRows={3}
-                maxRows={8}
-                label="Balanced reappraisal"
-                placeholder="Write a fairer, grounded alternative way to view this situation..."
-                value={reappraisalDraft}
-                onChange={(e) => setReappraisalDraft(e.target.value)}
-              />
+              <Box>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    mb: 0.75,
+                  }}
+                >
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                    Balanced reappraisal
+                  </Typography>
+                  <AutosaveStatus state={reappraisalField.saveState} />
+                </Stack>
+                <TextField
+                  fullWidth
+                  multiline
+                  minRows={3}
+                  maxRows={8}
+                  placeholder="Write a fairer, grounded alternative way to view this situation..."
+                  value={reappraisalField.value}
+                  onChange={(e) => reappraisalField.setValue(e.target.value)}
+                  onBlur={() => void reappraisalField.flush()}
+                />
+              </Box>
 
               <IntensityPicker
                 label={`How intense does ${appraisal.emotion.toLowerCase()} feel now? (Optional)`}
                 value={reviewIntensity}
                 referenceValue={appraisal.initial_intensity}
-                onChange={setReviewIntensity}
+                onChange={handleReviewIntensityChange}
               />
             </Stack>
           )}
