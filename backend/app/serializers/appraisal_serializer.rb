@@ -23,6 +23,8 @@ class AppraisalSerializer
       classification: @appraisal.classification,
       fact_response: @appraisal.fact_response,
       reappraisal: @appraisal.reappraisal,
+      additional_evidence: @appraisal.additional_evidence,
+      coping_statement: @appraisal.coping_statement,
       reappraisal_prompt_used: @appraisal.reappraisal_prompt_used,
       linked_worry_id: @appraisal.linked_worry_id,
       linked_worry: linked_worry_summary(@appraisal.linked_worry),

@@ -24,7 +24,9 @@ import PsychologyRoundedIcon from "@mui/icons-material/PsychologyRounded";
 import SpaRoundedIcon from "@mui/icons-material/SpaRounded";
 import AutosaveStatus from "@/components/AutosaveStatus";
 import IntensityPicker from "@/components/IntensityPicker";
+import EvidenceAndCopingSection from "@/components/reappraise/EvidenceAndCopingSection";
 import { useAutosavedText } from "@/hooks/useAutosavedText";
+import { shouldSuggestEvidenceAndCoping } from "@/lib/intensity";
 import type {
   Appraisal,
   AppraisalClassification,
@@ -50,6 +52,8 @@ interface AppraisalReviewCardProps {
     classification?: AppraisalClassification;
     fact_response?: AppraisalFactResponse;
     reappraisal?: string | null;
+    additional_evidence?: string | null;
+    coping_statement?: string | null;
     reappraisal_prompt_used?: string | null;
     review_intensity?: number | null;
   }) => Promise<boolean>;
@@ -57,6 +61,8 @@ interface AppraisalReviewCardProps {
     classification: Exclude<AppraisalClassification, null>;
     factResponse: AppraisalFactResponse;
     reappraisal: string | null;
+    additionalEvidence: string | null;
+    copingStatement: string | null;
     promptUsed: string | null;
     reviewIntensity: number | null;
     addToWorryPeriod: boolean;
@@ -84,11 +90,33 @@ export default function AppraisalReviewCard({
     appraisal.review_intensity
   );
   const [addToWorryPeriod, setAddToWorryPeriod] = React.useState(false);
+  const [manualDeepenOpen, setManualDeepenOpen] = React.useState(false);
 
   const reappraisalField = useAutosavedText({
     initialValue: appraisal.reappraisal,
     onSave: (reappraisal) => onSaveDraft({ reappraisal }),
   });
+
+  const evidenceField = useAutosavedText({
+    initialValue: appraisal.additional_evidence,
+    onSave: (additional_evidence) => onSaveDraft({ additional_evidence }),
+  });
+
+  const copingField = useAutosavedText({
+    initialValue: appraisal.coping_statement,
+    onSave: (coping_statement) => onSaveDraft({ coping_statement }),
+  });
+
+  const hasDeepenContent =
+    evidenceField.value.trim().length > 0 ||
+    copingField.value.trim().length > 0;
+  const showEvidenceAndCoping =
+    shouldSuggestEvidenceAndCoping(
+      appraisal.initial_intensity,
+      reviewIntensity
+    ) ||
+    manualDeepenOpen ||
+    hasDeepenContent;
 
   const handleSelectClassification = (
     next: Exclude<AppraisalClassification, null>
@@ -136,8 +164,14 @@ export default function AppraisalReviewCard({
 
   const handleSave = async () => {
     if (!classification || !canSubmit || busy) return;
-    await reappraisalField.flush();
+    await Promise.all([
+      reappraisalField.flush(),
+      evidenceField.flush(),
+      copingField.flush(),
+    ]);
     const trimmedNotes = reappraisalField.value.trim();
+    const trimmedEvidence = evidenceField.value.trim();
+    const trimmedCoping = copingField.value.trim();
     const worryContent =
       trimmedNotes || `Follow up on: ${appraisal.situation}`;
 
@@ -145,6 +179,12 @@ export default function AppraisalReviewCard({
       classification,
       factResponse: classification === "fact" ? factResponse : null,
       reappraisal: trimmedNotes ? trimmedNotes : null,
+      additionalEvidence:
+        classification === "opinion" && trimmedEvidence
+          ? trimmedEvidence
+          : null,
+      copingStatement:
+        classification === "opinion" && trimmedCoping ? trimmedCoping : null,
       promptUsed: classification === "opinion" ? promptUsed : null,
       reviewIntensity,
       addToWorryPeriod:
@@ -504,6 +544,34 @@ export default function AppraisalReviewCard({
                 referenceValue={appraisal.initial_intensity}
                 onChange={handleReviewIntensityChange}
               />
+
+              {showEvidenceAndCoping ? (
+                <EvidenceAndCopingSection
+                  appraisalId={appraisal.id}
+                  evidenceField={evidenceField}
+                  copingField={copingField}
+                />
+              ) : (
+                <Box>
+                  <Chip
+                    icon={<AddRoundedIcon fontSize="small" />}
+                    label="Still feeling stuck? Add more evidence & a coping plan"
+                    clickable
+                    variant="outlined"
+                    onClick={() => setManualDeepenOpen(true)}
+                    sx={{
+                      ...SELECTOR_CHIP_SX,
+                      borderColor: "#D8C7CC",
+                      color: "text.secondary",
+                      "&:hover": {
+                        borderColor: "primary.main",
+                        color: "primary.main",
+                        bgcolor: "#FAF6F7",
+                      },
+                    }}
+                  />
+                </Box>
+              )}
             </Stack>
           )}
 

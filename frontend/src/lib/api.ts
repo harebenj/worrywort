@@ -3,6 +3,7 @@ import type {
   Appraisal,
   AppraisalClassification,
   AppraisalFactResponse,
+  AppraisalProofResult,
   AppraisalStatus,
   SimilarWorriesResult,
   SubWorrySuggestion,
@@ -389,6 +390,8 @@ export async function updateAppraisal(
     classification?: AppraisalClassification;
     fact_response?: AppraisalFactResponse;
     reappraisal?: string | null;
+    additional_evidence?: string | null;
+    coping_statement?: string | null;
     reappraisal_prompt_used?: string | null;
     linked_worry_id?: number | null;
   }
@@ -406,5 +409,13 @@ export async function updateAppraisal(
 export async function deleteAppraisal(id: number): Promise<void> {
   await requestJson<void>(`/appraisals/${id}`, {
     method: "DELETE",
+  });
+}
+
+export async function findAppraisalProof(
+  id: number
+): Promise<AppraisalProofResult> {
+  return requestJson<AppraisalProofResult>(`/appraisals/${id}/similar_proof`, {
+    method: "POST",
   });
 }

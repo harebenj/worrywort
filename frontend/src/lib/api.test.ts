@@ -5,6 +5,7 @@ import {
   deleteWorry,
   fetchWorries,
   fetchWorryPeriodSessions,
+  findAppraisalProof,
   findSimilarWorries,
   getAuthToken,
   getErrorMessage,
@@ -195,5 +196,33 @@ describe("api client", () => {
     expect(created.id).toBe(5);
     expect(created.status).toBe("pending");
     expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+  });
+
+  it("posts to similar_proof and returns mixed worry and appraisal proof", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          checked_count: 2,
+          matches: [
+            {
+              ref: "appraisal:9",
+              source_type: "appraisal",
+              id: 9,
+              title: "I must fix it",
+              subtitle: "Coworker stressed",
+              resolution_label: "Opinion · Reappraised",
+              reason: "Similar guilt pattern shifted from 7 to 2.",
+            },
+          ],
+        }),
+      })
+    );
+
+    const proof = await findAppraisalProof(5);
+    expect(proof.checked_count).toBe(2);
+    expect(proof.matches[0].source_type).toBe("appraisal");
   });
 });

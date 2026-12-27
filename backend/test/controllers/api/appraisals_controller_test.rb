@@ -58,6 +58,8 @@ class Api::AppraisalsControllerTest < ActionDispatch::IntegrationTest
           classification: "opinion",
           reappraisal_prompt_used: "Am I assuming that because I can help, I must or should help?",
           reappraisal: "Being capable does not make me responsible for their workload.",
+          additional_evidence: "Two sprints ago they finished a harder deck on their own.",
+          coping_statement: "Even if they ask for help, I can offer 15 minutes of guidance instead of taking over.",
           review_intensity: 3
         }
       },
@@ -67,6 +69,8 @@ class Api::AppraisalsControllerTest < ActionDispatch::IntegrationTest
     updated = response.parsed_body["appraisal"]
     assert_equal "completed", updated["status"]
     assert_equal "opinion", updated["classification"]
+    assert_equal "Two sprints ago they finished a harder deck on their own.", updated["additional_evidence"]
+    assert_equal "Even if they ask for help, I can offer 15 minutes of guidance instead of taking over.", updated["coping_statement"]
     assert_equal 3, updated["review_intensity"]
     assert_not_nil updated["completed_at"]
 
@@ -103,5 +107,71 @@ class Api::AppraisalsControllerTest < ActionDispatch::IntegrationTest
       headers: { "Authorization" => "Bearer #{@token}" },
       as: :json
     assert_response :unprocessable_entity
+  end
+
+  test "similar_proof enforces ownership, handles missing api key, and returns matches" do
+    current = @user.appraisals.create!(
+      situation: "Friend stressed",
+      automatic_appraisal: "I must fix it",
+      emotion: "Guilt",
+      initial_intensity: 7
+    )
+    @user.worries.create!(
+      content: "Worried about saying no last month",
+      status: "completed",
+      resolution_type: "faded",
+      completed_at: 2.days.ago
+    )
+
+    post "/api/appraisals/#{current.id}/similar_proof",
+      headers: { "Authorization" => "Bearer #{@other_token}" },
+      as: :json
+    assert_response :not_found
+
+    original_key = AppraisalProofService.method(:api_key)
+    AppraisalProofService.define_singleton_method(:api_key) { nil }
+    begin
+      post "/api/appraisals/#{current.id}/similar_proof",
+        headers: { "Authorization" => "Bearer #{@token}" },
+        as: :json
+      assert_response :service_unavailable
+    ensure
+      AppraisalProofService.define_singleton_method(:api_key, original_key)
+    end
+
+    fake_result = {
+      matches: [
+        {
+          ref: "worry:1",
+          source_type: "worry",
+          id: 1,
+          title: "Worried about saying no last month",
+          subtitle: nil,
+          resolution_label: "Faded on its own",
+          resolution_type: "faded",
+          category: "non_actionable",
+          emotion: nil,
+          notes: "Turned out fine",
+          initial_intensity: 7,
+          review_intensity: 2,
+          completed_at: 2.days.ago,
+          reason: "Setting boundaries worked well before."
+        }
+      ],
+      checked_count: 1
+    }
+
+    original_find = AppraisalProofService.method(:find_for)
+    AppraisalProofService.define_singleton_method(:find_for) { |_a| fake_result }
+    begin
+      post "/api/appraisals/#{current.id}/similar_proof",
+        headers: { "Authorization" => "Bearer #{@token}" },
+        as: :json
+      assert_response :success
+      assert_equal 1, response.parsed_body["checked_count"]
+      assert_equal "worry:1", response.parsed_body["matches"][0]["ref"]
+    ensure
+      AppraisalProofService.define_singleton_method(:find_for, original_find)
+    end
   end
 end

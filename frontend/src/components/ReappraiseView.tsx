@@ -67,6 +67,8 @@ export default function ReappraiseView() {
       classification?: AppraisalClassification;
       fact_response?: AppraisalFactResponse;
       reappraisal?: string | null;
+      additional_evidence?: string | null;
+      coping_statement?: string | null;
       reappraisal_prompt_used?: string | null;
       review_intensity?: number | null;
     }
@@ -85,6 +87,8 @@ export default function ReappraiseView() {
     classification: Exclude<AppraisalClassification, null>;
     factResponse: AppraisalFactResponse;
     reappraisal: string | null;
+    additionalEvidence: string | null;
+    copingStatement: string | null;
     promptUsed: string | null;
     reviewIntensity: number | null;
     addToWorryPeriod: boolean;
@@ -109,6 +113,8 @@ export default function ReappraiseView() {
         classification: payload.classification,
         fact_response: payload.factResponse,
         reappraisal: payload.reappraisal,
+        additional_evidence: payload.additionalEvidence,
+        coping_statement: payload.copingStatement,
         reappraisal_prompt_used: payload.promptUsed,
         review_intensity: payload.reviewIntensity,
         ...(linkedWorryId ? { linked_worry_id: linkedWorryId } : {}),

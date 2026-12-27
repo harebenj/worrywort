@@ -194,6 +194,58 @@ export default function CompletedAppraisalsSection({
                     </Box>
                   )}
 
+                  {item.additional_evidence && (
+                    <Box
+                      sx={{
+                        p: 1.25,
+                        borderRadius: "10px",
+                        bgcolor: "#FFFFFF",
+                        border: "1px solid #EAE0E3",
+                      }}
+                    >
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ fontWeight: 700, display: "block", mb: 0.25 }}
+                      >
+                        Supporting Evidence
+                      </Typography>
+                      <Typography
+                        variant="body2"
+                        color="text.primary"
+                        sx={{ whiteSpace: "pre-line" }}
+                      >
+                        {item.additional_evidence}
+                      </Typography>
+                    </Box>
+                  )}
+
+                  {item.coping_statement && (
+                    <Box
+                      sx={{
+                        p: 1.25,
+                        borderRadius: "10px",
+                        bgcolor: "#FFFFFF",
+                        border: "1px solid #EAE0E3",
+                      }}
+                    >
+                      <Typography
+                        variant="caption"
+                        color="primary.dark"
+                        sx={{ fontWeight: 700, display: "block", mb: 0.25 }}
+                      >
+                        Coping Plan
+                      </Typography>
+                      <Typography
+                        variant="body2"
+                        color="text.primary"
+                        sx={{ whiteSpace: "pre-line" }}
+                      >
+                        {item.coping_statement}
+                      </Typography>
+                    </Box>
+                  )}
+
                   {item.linked_worry && (
                     <Box>
                       <Button

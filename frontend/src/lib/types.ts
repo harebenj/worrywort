@@ -113,10 +113,34 @@ export interface Appraisal {
   classification: AppraisalClassification;
   fact_response: AppraisalFactResponse;
   reappraisal: string | null;
+  additional_evidence: string | null;
+  coping_statement: string | null;
   reappraisal_prompt_used: string | null;
   linked_worry_id: number | null;
   linked_worry: AppraisalLinkedWorrySummary | null;
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface AppraisalProofMatch {
+  ref: string;
+  source_type: "worry" | "appraisal";
+  id: number;
+  title: string;
+  subtitle: string | null;
+  resolution_label: string;
+  resolution_type: WorryResolutionType;
+  category: WorryCategory;
+  emotion: string | null;
+  notes: string | null;
+  initial_intensity: number | null;
+  review_intensity: number | null;
+  completed_at: string | null;
+  reason: string;
+}
+
+export interface AppraisalProofResult {
+  matches: AppraisalProofMatch[];
+  checked_count: number;
 }

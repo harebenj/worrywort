@@ -13,3 +13,12 @@ export function formatIntensitySummary(
   }
   return null;
 }
+
+export function shouldSuggestEvidenceAndCoping(
+  initialIntensity: number | null,
+  reviewIntensity: number | null
+): boolean {
+  if (reviewIntensity === null) return false;
+  if (initialIntensity === null) return reviewIntensity >= 5;
+  return initialIntensity - reviewIntensity <= 2 && reviewIntensity >= 4;
+}

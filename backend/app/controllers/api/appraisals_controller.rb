@@ -1,6 +1,6 @@
 module Api
   class AppraisalsController < ApplicationController
-    before_action :set_appraisal, only: [ :update, :destroy ]
+    before_action :set_appraisal, only: [ :update, :destroy, :similar_proof ]
 
     def index
       appraisals = current_user.appraisals.recent_first.includes(:linked_worry)
@@ -31,6 +31,13 @@ module Api
       head :no_content
     end
 
+    def similar_proof
+      with_gemini_errors do
+        result = AppraisalProofService.find_for(@appraisal)
+        render json: result
+      end
+    end
+
     private
 
     def set_appraisal
@@ -59,6 +66,8 @@ module Api
         :classification,
         :fact_response,
         :reappraisal,
+        :additional_evidence,
+        :coping_statement,
         :reappraisal_prompt_used,
         :linked_worry_id
       )

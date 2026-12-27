@@ -54,14 +54,6 @@ module Api
 
     private
 
-    def with_gemini_errors
-      yield
-    rescue GeminiClient::MissingApiKeyError => e
-      render json: { errors: [ e.message ] }, status: :service_unavailable
-    rescue GeminiClient::GenerationError => e
-      render json: { errors: [ e.message ] }, status: :bad_gateway
-    end
-
     def set_worry
       @worry = current_user.worries.includes(:parent, sub_worries: [ :parent, :sub_worries ]).find(params[:id])
     rescue ActiveRecord::RecordNotFound

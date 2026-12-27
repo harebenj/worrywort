@@ -32,4 +32,12 @@ class ApplicationController < ActionController::API
   def serialize_user(user)
     user.as_json(only: [ :id, :name, :email, :admin ])
   end
+
+  def with_gemini_errors
+    yield
+  rescue GeminiClient::MissingApiKeyError => e
+    render json: { errors: [ e.message ] }, status: :service_unavailable
+  rescue GeminiClient::GenerationError => e
+    render json: { errors: [ e.message ] }, status: :bad_gateway
+  end
 end

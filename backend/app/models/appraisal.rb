@@ -16,6 +16,8 @@ class Appraisal < ApplicationRecord
   validates :classification, inclusion: { in: CLASSIFICATIONS }, allow_nil: true
   validates :fact_response, inclusion: { in: FACT_RESPONSES }, allow_nil: true
   validates :reappraisal, length: { maximum: 4000 }, allow_nil: true
+  validates :additional_evidence, length: { maximum: 4000 }, allow_nil: true
+  validates :coping_statement, length: { maximum: 4000 }, allow_nil: true
   validates :reappraisal_prompt_used, length: { maximum: 500 }, allow_nil: true
   validates :initial_intensity, :review_intensity,
     numericality: { only_integer: true, in: 1..10 },
@@ -31,6 +33,8 @@ class Appraisal < ApplicationRecord
     self.automatic_appraisal = automatic_appraisal.to_s.strip
     self.emotion = emotion.to_s.strip
     self.reappraisal = reappraisal.presence&.strip
+    self.additional_evidence = additional_evidence.presence&.strip
+    self.coping_statement = coping_statement.presence&.strip
     self.reappraisal_prompt_used = reappraisal_prompt_used.presence&.strip
   end
 
