@@ -26,7 +26,6 @@ import WorryMainCard from "@/components/worry-detail/WorryMainCard";
 import { fetchWorry, getErrorMessage } from "@/lib/api";
 import {
   addDaysToDateKey,
-  formatScheduledDateLabel,
   isScheduledForFuture,
 } from "@/lib/time";
 import type { Worry, WorryCategory } from "@/lib/types";
@@ -194,18 +193,19 @@ export default function WorryDetailView() {
   const handleScheduleChange = async (scheduledFor: string | null) => {
     if (!worry) return;
     const previousScheduledFor = worry.scheduled_for;
+    const movingToFuture = Boolean(scheduledFor && scheduledFor > todayKey);
     setActionError(null);
     setWorry((prev) => (prev ? { ...prev, scheduled_for: scheduledFor } : prev));
     try {
       const updated = await patchWorry(worry.id, { scheduled_for: scheduledFor });
+      if (movingToFuture) {
+        router.push("/worry-period");
+        return;
+      }
       setWorry((prev) =>
         prev ? { ...updated, sub_worries: prev.sub_worries } : prev
       );
-      setToast(
-        scheduledFor && scheduledFor > todayKey
-          ? `Scheduled for ${formatScheduledDateLabel(scheduledFor, todayKey)}`
-          : "Scheduled for current Worry Period"
-      );
+      setToast("Scheduled for current Worry Period");
     } catch (err) {
       setWorry((prev) =>
         prev ? { ...prev, scheduled_for: previousScheduledFor } : prev

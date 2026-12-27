@@ -118,6 +118,11 @@ export default function WorryMainCard({
     onMarkFaded();
   };
 
+  const handleScheduleWithFlush = async (scheduledFor: string | null) => {
+    await notesField.flush();
+    await onScheduleChange(scheduledFor);
+  };
+
   return (
     <Card
       sx={
@@ -422,7 +427,7 @@ export default function WorryMainCard({
               isFuture={isFuture}
               isHypothetical={isHypothetical}
               busy={busy}
-              onScheduleChange={onScheduleChange}
+              onScheduleChange={handleScheduleWithFlush}
             />
           )}
 

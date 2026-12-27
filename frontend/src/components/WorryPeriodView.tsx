@@ -187,6 +187,18 @@ export default function WorryPeriodView() {
     return parentIds.size;
   }, [worries, sessionStartedAt]);
 
+  const sessionDeferredCount = React.useMemo(() => {
+    if (sessionStartedAt === null) return 0;
+    let deferred = 0;
+    for (const worry of upcomingWorries) {
+      const updated = new Date(worry.updated_at).getTime();
+      if (!Number.isNaN(updated) && updated >= sessionStartedAt) {
+        deferred += 1;
+      }
+    }
+    return deferred;
+  }, [upcomingWorries, sessionStartedAt]);
+
   return (
     <Stack spacing={2.5}>
       {timer.timerStatus === "completed" ? (
@@ -197,6 +209,7 @@ export default function WorryPeriodView() {
           sessionResolvedCount={sessionResolvedCount}
           sessionFadedCount={sessionFadedCount}
           sessionBrokenDownCount={sessionBrokenDownCount}
+          sessionDeferredCount={sessionDeferredCount}
           timer={timer}
         />
       ) : (

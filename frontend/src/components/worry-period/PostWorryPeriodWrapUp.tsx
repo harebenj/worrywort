@@ -38,6 +38,7 @@ interface PostWorryPeriodWrapUpProps {
   sessionResolvedCount: number;
   sessionFadedCount: number;
   sessionBrokenDownCount: number;
+  sessionDeferredCount?: number;
   timer: WorryPeriodTimerState;
 }
 
@@ -48,6 +49,7 @@ export default function PostWorryPeriodWrapUp({
   sessionResolvedCount,
   sessionFadedCount,
   sessionBrokenDownCount,
+  sessionDeferredCount = 0,
   timer,
 }: PostWorryPeriodWrapUpProps) {
   const [saveError, setSaveError] = React.useState<string | null>(null);
@@ -148,12 +150,14 @@ export default function PostWorryPeriodWrapUp({
         sessionResolvedCount,
         sessionBrokenDownCount,
         todayKey || "today",
-        sessionFadedCount
+        sessionFadedCount,
+        sessionDeferredCount
       ),
     [
       sessionResolvedCount,
       sessionBrokenDownCount,
       sessionFadedCount,
+      sessionDeferredCount,
       todayKey,
     ]
   );
@@ -167,7 +171,8 @@ export default function PostWorryPeriodWrapUp({
   const hasStats =
     sessionResolvedCount > 0 ||
     sessionFadedCount > 0 ||
-    sessionBrokenDownCount > 0;
+    sessionBrokenDownCount > 0 ||
+    sessionDeferredCount > 0;
 
   return (
     <Stack spacing={2.5}>
@@ -242,6 +247,13 @@ export default function PostWorryPeriodWrapUp({
                   <Chip
                     size="small"
                     label={`${sessionBrokenDownCount} broken into steps`}
+                    sx={SAGE_BADGE_SX}
+                  />
+                )}
+                {sessionDeferredCount > 0 && (
+                  <Chip
+                    size="small"
+                    label={`${sessionDeferredCount} scheduled for later`}
                     sx={SAGE_BADGE_SX}
                   />
                 )}

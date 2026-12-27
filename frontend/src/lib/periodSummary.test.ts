@@ -38,6 +38,16 @@ describe("periodSummary", () => {
       "You noticed 2 worries faded on their own!"
     );
 
+    const deferredOnly = buildPeriodSummary(0, 0, "2026-12-20", 0, 2);
+    expect(deferredOnly.headline).toBe(
+      "You scheduled 2 worries to later Worry Periods!"
+    );
+
+    const resolvedAndDeferred = buildPeriodSummary(2, 0, "2026-12-20", 0, 1);
+    expect(resolvedAndDeferred.headline).toBe(
+      "You resolved 2 worries and scheduled 1 for later!"
+    );
+
     const quiet = buildPeriodSummary(0, 0, "2026-12-20");
     expect(quiet.headline).toBe("You completed today’s Worry Period!");
     expect(ENCOURAGEMENT_MESSAGES_QUIET).toContain(quiet.encouragement);

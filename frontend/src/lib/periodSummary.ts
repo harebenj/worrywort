@@ -79,10 +79,14 @@ export function buildPeriodSummary(
   resolvedCount: number,
   brokenDownCount: number,
   dateKey: string,
-  fadedCount = 0
+  fadedCount = 0,
+  deferredCount = 0
 ): { headline: string; encouragement: string } {
   const hasAnyProgress =
-    resolvedCount > 0 || fadedCount > 0 || brokenDownCount > 0;
+    resolvedCount > 0 ||
+    fadedCount > 0 ||
+    brokenDownCount > 0 ||
+    deferredCount > 0;
 
   if (!hasAnyProgress) {
     return {
@@ -99,7 +103,12 @@ export function buildPeriodSummary(
       pickDailyIndex(dateKey, ENCOURAGEMENT_MESSAGES_WITH_PROGRESS.length)
     ];
 
-  if (fadedCount === 0 && resolvedCount > 0 && brokenDownCount === 0) {
+  if (
+    fadedCount === 0 &&
+    deferredCount === 0 &&
+    resolvedCount > 0 &&
+    brokenDownCount === 0
+  ) {
     const label = resolvedCount === 1 ? "1 worry" : `${resolvedCount} worries`;
     return {
       headline: `You resolved ${label} today!`,
@@ -107,11 +116,32 @@ export function buildPeriodSummary(
     };
   }
 
-  if (fadedCount === 0 && resolvedCount === 0 && brokenDownCount > 0) {
+  if (
+    fadedCount === 0 &&
+    deferredCount === 0 &&
+    resolvedCount === 0 &&
+    brokenDownCount > 0
+  ) {
     const label =
       brokenDownCount === 1 ? "1 worry" : `${brokenDownCount} worries`;
     return {
       headline: `You broke down ${label} into smaller steps today!`,
+      encouragement,
+    };
+  }
+
+  if (
+    fadedCount === 0 &&
+    resolvedCount === 0 &&
+    brokenDownCount === 0 &&
+    deferredCount > 0
+  ) {
+    const label =
+      deferredCount === 1
+        ? "1 worry to a later Worry Period"
+        : `${deferredCount} worries to later Worry Periods`;
+    return {
+      headline: `You scheduled ${label}!`,
       encouragement,
     };
   }
@@ -143,6 +173,15 @@ export function buildPeriodSummary(
             brokenDownCount === 1 ? "1 worry" : `${brokenDownCount} worries`
           } into smaller steps`
     );
+  }
+  if (deferredCount > 0) {
+    const deferredNoun =
+      resolvedCount > 0 || fadedCount > 0 || brokenDownCount > 0
+        ? `${deferredCount}`
+        : deferredCount === 1
+          ? "1 worry"
+          : `${deferredCount} worries`;
+    clauses.push(`scheduled ${deferredNoun} for later`);
   }
 
   return {
