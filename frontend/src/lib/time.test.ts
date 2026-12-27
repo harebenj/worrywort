@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addDaysToDateKey,
   formatCountdownMMSS,
+  formatElapsedDuration,
   formatScheduledDateLabel,
   formatTime12h,
   getWorryScheduleStatus,
@@ -81,5 +82,27 @@ describe("time helpers", () => {
     expect(isOnOrAfterLocalDayStart(earlierToday, ref)).toBe(true);
     expect(isOnOrAfterLocalDayStart(yesterday, ref)).toBe(false);
     expect(isOnOrAfterLocalDayStart("not-a-date", ref)).toBe(false);
+  });
+
+  it("formats elapsed durations between capture and completion", () => {
+    expect(
+      formatElapsedDuration(
+        "2026-12-20T18:00:00Z",
+        "2026-12-20T18:15:00Z"
+      )
+    ).toBe("15 min later");
+    expect(
+      formatElapsedDuration(
+        "2026-12-20T10:00:00Z",
+        "2026-12-20T15:00:00Z"
+      )
+    ).toBe("5 hours later");
+    expect(
+      formatElapsedDuration(
+        "2026-12-17T18:00:00Z",
+        "2026-12-20T18:00:00Z"
+      )
+    ).toBe("3 days later");
+    expect(formatElapsedDuration(null, "2026-12-20T18:00:00Z")).toBeNull();
   });
 });

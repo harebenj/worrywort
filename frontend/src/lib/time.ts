@@ -191,3 +191,27 @@ export function formatScheduledDateLabel(
 
   return scheduledFor;
 }
+
+export function formatElapsedDuration(
+  startIso: string | null | undefined,
+  endIso: string | null | undefined
+): string | null {
+  if (!startIso || !endIso) return null;
+  const startMs = new Date(startIso).getTime();
+  const endMs = new Date(endIso).getTime();
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs < startMs) {
+    return null;
+  }
+
+  const diffMinutes = Math.round((endMs - startMs) / 60000);
+  if (diffMinutes < 1) return "under a minute later";
+  if (diffMinutes < 60) return `${diffMinutes} min later`;
+
+  const diffHours = Math.round(diffMinutes / 60);
+  if (diffHours < 24) {
+    return `${diffHours} ${diffHours === 1 ? "hour" : "hours"} later`;
+  }
+
+  const diffDays = Math.round(diffHours / 24);
+  return `${diffDays} ${diffDays === 1 ? "day" : "days"} later`;
+}

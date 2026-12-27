@@ -17,11 +17,14 @@ import Typography from "@mui/material/Typography";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
+import EventRoundedIcon from "@mui/icons-material/EventRounded";
+import NotesRoundedIcon from "@mui/icons-material/NotesRounded";
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import RadioButtonUncheckedRoundedIcon from "@mui/icons-material/RadioButtonUncheckedRounded";
 import SubdirectoryArrowRightRoundedIcon from "@mui/icons-material/SubdirectoryArrowRightRounded";
 import { fetchWorry, getErrorMessage } from "@/lib/api";
 import { formatIntensitySummary } from "@/lib/intensity";
+import { formatElapsedDuration, parseDateKey } from "@/lib/time";
 import type { SimilarWorryMatch, Worry } from "@/lib/types";
 import {
   PLUM_BADGE_SX,
@@ -36,15 +39,72 @@ interface PastWorryDetailDialogProps {
   onCopyToNotes: (snippet: string) => void;
 }
 
-function formatShortDateTime(iso: string | null | undefined): string | null {
+function formatDateTime(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString([], {
+  return date.toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function formatDateKeyLabel(dateKey: string | null | undefined): string | null {
+  if (!dateKey) return null;
+  const parsed = parseDateKey(dateKey);
+  if (!parsed) return dateKey;
+  return parsed.toLocaleDateString([], {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
+}
+
+function NoteQuoteBox({
+  worryTitle,
+  notes,
+  copied,
+  onCopy,
+}: {
+  worryTitle: string;
+  notes: string;
+  copied: boolean;
+  onCopy: (snippet: string) => void;
+}) {
+  return (
+    <Box
+      sx={{
+        p: 1.5,
+        borderRadius: "10px",
+        bgcolor: "#FAF8FA",
+        border: "1px solid #EAE0E3",
+      }}
+    >
+      <Typography
+        variant="body2"
+        color="text.primary"
+        sx={{ whiteSpace: "pre-line" }}
+      >
+        {notes}
+      </Typography>
+      <Box sx={{ mt: 1 }}>
+        <Button
+          size="small"
+          variant="outlined"
+          color="primary"
+          startIcon={<ContentCopyRoundedIcon fontSize="small" />}
+          onClick={() =>
+            onCopy(`Past perspective ("${worryTitle}"):\n${notes}`)
+          }
+        >
+          {copied ? "Copied to notes" : "Use this perspective"}
+        </Button>
+      </Box>
+    </Box>
+  );
 }
 
 function PastWorryDetailContent({
@@ -59,7 +119,7 @@ function PastWorryDetailContent({
   const [detail, setDetail] = React.useState<Worry | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [copied, setCopied] = React.useState(false);
+  const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -88,15 +148,29 @@ function PastWorryDetailContent({
   }, [match.id]);
 
   const effective = detail ?? match;
-  const notesText = detail?.notes ?? match.notes;
+  const notesText = (detail?.notes ?? match.notes)?.trim() || null;
   const subWorries = detail?.sub_worries ?? [];
   const completedSubs = subWorries.filter((s) => s.status === "completed").length;
   const intensityLabel = formatIntensitySummary(
     effective.initial_intensity,
     effective.review_intensity
   );
-  const capturedDate = formatShortDateTime(detail?.created_at);
-  const closedDate = formatShortDateTime(effective.completed_at);
+  const intensityDrop =
+    effective.initial_intensity !== null && effective.review_intensity !== null
+      ? effective.initial_intensity - effective.review_intensity
+      : null;
+  const capturedAt = formatDateTime(detail?.created_at);
+  const closedAt = formatDateTime(effective.completed_at);
+  const elapsed = formatElapsedDuration(
+    detail?.created_at,
+    effective.completed_at
+  );
+  const scheduledLabel = formatDateKeyLabel(detail?.scheduled_for);
+
+  const handleCopy = (key: string, snippet: string) => {
+    onCopyToNotes(snippet);
+    setCopiedKey(key);
+  };
 
   return (
     <>
@@ -177,20 +251,41 @@ function PastWorryDetailContent({
               {intensityLabel && (
                 <Chip size="small" label={intensityLabel} sx={ROSE_BADGE_SX} />
               )}
+              {intensityDrop !== null && intensityDrop > 0 && (
+                <Chip
+                  size="small"
+                  label={`↓ Dropped ${intensityDrop}`}
+                  sx={SAGE_BADGE_SX}
+                />
+              )}
             </Stack>
 
-            {(capturedDate || closedDate) && (
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: "block", mt: 0.75 }}
-              >
-                {capturedDate && closedDate
-                  ? `Captured ${capturedDate} · Closed ${closedDate}`
-                  : closedDate
-                    ? `Closed ${closedDate}`
-                    : `Captured ${capturedDate}`}
-              </Typography>
+            {(capturedAt || closedAt || scheduledLabel) && (
+              <Stack spacing={0.25} sx={{ mt: 1 }}>
+                {capturedAt && (
+                  <Typography variant="caption" color="text.secondary">
+                    Captured {capturedAt}
+                  </Typography>
+                )}
+                {closedAt && (
+                  <Typography variant="caption" color="text.secondary">
+                    Closed {closedAt}
+                    {elapsed ? ` (${elapsed})` : ""}
+                  </Typography>
+                )}
+                {scheduledLabel && (
+                  <Stack
+                    direction="row"
+                    spacing={0.5}
+                    sx={{ alignItems: "center", color: "text.secondary" }}
+                  >
+                    <EventRoundedIcon sx={{ fontSize: 14 }} />
+                    <Typography variant="caption">
+                      Scheduled for Worry Period: {scheduledLabel}
+                    </Typography>
+                  </Stack>
+                )}
+              </Stack>
             )}
           </Box>
 
@@ -214,48 +309,30 @@ function PastWorryDetailContent({
             </Typography>
           </Box>
 
-          {notesText && (
-            <Box>
-              <Typography
-                variant="subtitle2"
-                sx={{ fontWeight: 700, mb: 0.75 }}
-              >
-                Saved notes & perspective
+          <Box>
+            <Stack
+              direction="row"
+              spacing={0.75}
+              sx={{ alignItems: "center", mb: 0.75 }}
+            >
+              <NotesRoundedIcon fontSize="small" color="primary" />
+              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                Notes & perspective
               </Typography>
-              <Box
-                sx={{
-                  p: 1.5,
-                  borderRadius: "10px",
-                  bgcolor: "#FAF8FA",
-                  border: "1px solid #EAE0E3",
-                }}
-              >
-                <Typography
-                  variant="body2"
-                  color="text.primary"
-                  sx={{ whiteSpace: "pre-line" }}
-                >
-                  {notesText}
-                </Typography>
-                <Box sx={{ mt: 1.25 }}>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="primary"
-                    startIcon={<ContentCopyRoundedIcon fontSize="small" />}
-                    onClick={() => {
-                      onCopyToNotes(
-                        `Past perspective ("${effective.content}"):\n${notesText}`
-                      );
-                      setCopied(true);
-                    }}
-                  >
-                    {copied ? "Copied to notes" : "Use this perspective"}
-                  </Button>
-                </Box>
-              </Box>
-            </Box>
-          )}
+            </Stack>
+            {notesText ? (
+              <NoteQuoteBox
+                worryTitle={effective.content}
+                notes={notesText}
+                copied={copiedKey === "main"}
+                onCopy={(snippet) => handleCopy("main", snippet)}
+              />
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                No notes were left on this worry.
+              </Typography>
+            )}
+          </Box>
 
           {loading ? (
             <Skeleton variant="rounded" height={68} />
@@ -272,56 +349,118 @@ function PastWorryDetailContent({
                 >
                   Steps taken ({completedSubs}/{subWorries.length} resolved)
                 </Typography>
-                <Stack spacing={0.75}>
-                  {subWorries.map((sub) => (
-                    <Box
-                      key={sub.id}
-                      sx={{
-                        p: 1.25,
-                        borderRadius: "10px",
-                        bgcolor: "#FAF6F7",
-                        border: "1px solid #EFE3E6",
-                        display: "flex",
-                        alignItems: "flex-start",
-                        gap: 1,
-                      }}
-                    >
-                      {sub.status === "completed" ? (
-                        <CheckCircleRoundedIcon
-                          fontSize="small"
-                          color="success"
-                          sx={{ mt: 0.15, flexShrink: 0 }}
-                        />
-                      ) : (
-                        <RadioButtonUncheckedRoundedIcon
-                          fontSize="small"
-                          sx={{
-                            mt: 0.15,
-                            flexShrink: 0,
-                            color: "text.secondary",
-                          }}
-                        />
-                      )}
-                      <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                        <Typography
-                          variant="body2"
-                          color="text.primary"
-                          sx={{ wordBreak: "break-word" }}
-                        >
-                          {sub.content}
-                        </Typography>
-                        {sub.resolution_type === "faded" && (
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                            sx={{ display: "block" }}
+                <Stack spacing={1}>
+                  {subWorries.map((sub) => {
+                    const subNotes = sub.notes?.trim() || null;
+                    const subIntensity = formatIntensitySummary(
+                      sub.initial_intensity,
+                      sub.review_intensity
+                    );
+                    const subClosed = formatDateTime(sub.completed_at);
+
+                    return (
+                      <Box
+                        key={sub.id}
+                        sx={{
+                          p: 1.25,
+                          borderRadius: "10px",
+                          bgcolor: "#FAF6F7",
+                          border: "1px solid #EFE3E6",
+                        }}
+                      >
+                        <Stack spacing={0.75}>
+                          <Box
+                            sx={{
+                              display: "flex",
+                              alignItems: "flex-start",
+                              gap: 1,
+                            }}
                           >
-                            Faded on its own
-                          </Typography>
-                        )}
+                            {sub.status === "completed" ? (
+                              <CheckCircleRoundedIcon
+                                fontSize="small"
+                                color="success"
+                                sx={{ mt: 0.15, flexShrink: 0 }}
+                              />
+                            ) : (
+                              <RadioButtonUncheckedRoundedIcon
+                                fontSize="small"
+                                sx={{
+                                  mt: 0.15,
+                                  flexShrink: 0,
+                                  color: "text.secondary",
+                                }}
+                              />
+                            )}
+                            <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                              <Typography
+                                variant="body2"
+                                color="text.primary"
+                                sx={{
+                                  fontWeight: 600,
+                                  wordBreak: "break-word",
+                                }}
+                              >
+                                {sub.content}
+                              </Typography>
+                              <Stack
+                                direction="row"
+                                spacing={0.75}
+                                useFlexGap
+                                sx={{
+                                  flexWrap: "wrap",
+                                  alignItems: "center",
+                                  mt: 0.4,
+                                }}
+                              >
+                                <Chip
+                                  size="small"
+                                  label={
+                                    sub.status === "completed"
+                                      ? sub.resolution_type === "faded"
+                                        ? "Faded on its own"
+                                        : "Resolved"
+                                      : "Still open"
+                                  }
+                                  sx={
+                                    sub.status === "completed"
+                                      ? SAGE_BADGE_SX
+                                      : READONLY_BADGE_SX
+                                  }
+                                />
+                                {subIntensity && (
+                                  <Chip
+                                    size="small"
+                                    label={subIntensity}
+                                    sx={ROSE_BADGE_SX}
+                                  />
+                                )}
+                                {subClosed && (
+                                  <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                  >
+                                    {subClosed}
+                                  </Typography>
+                                )}
+                              </Stack>
+                            </Box>
+                          </Box>
+
+                          {subNotes && (
+                            <NoteQuoteBox
+                              worryTitle={sub.content}
+                              notes={subNotes}
+                              copied={copiedKey === `sub-${sub.id}`}
+                              onCopy={(snippet) =>
+                                handleCopy(`sub-${sub.id}`, snippet)
+                              }
+                            />
+                          )}
+                        </Stack>
                       </Box>
-                    </Box>
-                  ))}
+                    );
+                  })}
                 </Stack>
               </Box>
             )
