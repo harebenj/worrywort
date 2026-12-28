@@ -25,6 +25,7 @@ import Typography from "@mui/material/Typography";
 import AdminPanelSettingsRoundedIcon from "@mui/icons-material/AdminPanelSettingsRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import PersonAddRoundedIcon from "@mui/icons-material/PersonAddRounded";
+import PasswordField from "@/components/PasswordField";
 import { useWorryApp } from "@/components/WorryProvider";
 import {
   createAdminUser,
@@ -182,6 +183,7 @@ export default function AdminUsersCard({
             <Collapse in={formOpen}>
               <Box
                 component="form"
+                autoComplete="off"
                 onSubmit={handleCreateUser}
                 sx={{
                   p: 2.25,
@@ -203,6 +205,8 @@ export default function AdminUsersCard({
 
                   <TextField
                     label="Name"
+                    name="admin_create_name"
+                    autoComplete="off"
                     size="small"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -210,15 +214,29 @@ export default function AdminUsersCard({
                   />
                   <TextField
                     label="Email"
-                    type="email"
+                    name="admin_create_contact"
+                    type="text"
+                    autoComplete="one-time-code"
                     size="small"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    slotProps={{
+                      htmlInput: {
+                        inputMode: "email",
+                        autoCapitalize: "none",
+                        autoCorrect: "off",
+                        spellCheck: false,
+                        "data-lpignore": "true",
+                        "data-1p-ignore": "true",
+                      },
+                    }}
                     fullWidth
                   />
-                  <TextField
+                  <PasswordField
+                    key={formOpen ? "open" : "closed"}
                     label="Initial password"
-                    type="password"
+                    name="admin_create_secret"
+                    autoComplete="new-password"
                     size="small"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

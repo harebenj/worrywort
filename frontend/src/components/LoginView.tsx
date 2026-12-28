@@ -7,14 +7,11 @@ import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import CircularProgress from "@mui/material/CircularProgress";
-import IconButton from "@mui/material/IconButton";
-import InputAdornment from "@mui/material/InputAdornment";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import SpaRoundedIcon from "@mui/icons-material/SpaRounded";
-import VisibilityOffRoundedIcon from "@mui/icons-material/VisibilityOffRounded";
-import VisibilityRoundedIcon from "@mui/icons-material/VisibilityRounded";
+import PasswordField from "@/components/PasswordField";
 import { useWorryApp } from "@/components/WorryProvider";
 
 export default function LoginView() {
@@ -22,7 +19,6 @@ export default function LoginView() {
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [showPassword, setShowPassword] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -103,34 +99,12 @@ export default function LoginView() {
                 onChange={(e) => setEmail(e.target.value)}
               />
 
-              <TextField
+              <PasswordField
                 label="Password"
-                type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 fullWidth
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                slotProps={{
-                  input: {
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton
-                          aria-label={
-                            showPassword ? "Hide password" : "Show password"
-                          }
-                          onClick={() => setShowPassword((prev) => !prev)}
-                          edge="end"
-                        >
-                          {showPassword ? (
-                            <VisibilityOffRoundedIcon />
-                          ) : (
-                            <VisibilityRoundedIcon />
-                          )}
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  },
-                }}
               />
 
               <Button
