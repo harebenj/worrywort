@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  acceptInvite,
   ApiError,
   createAppraisal,
   deleteWorry,
+  fetchInvite,
   fetchWorries,
   fetchWorryPeriodSessions,
   findAppraisalProof,
@@ -224,5 +226,41 @@ describe("api client", () => {
     const proof = await findAppraisalProof(5);
     expect(proof.checked_count).toBe(2);
     expect(proof.matches[0].source_type).toBe("appraisal");
+  });
+
+  it("loads and accepts invite tokens without triggering auth errors", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          invite: {
+            name: "Friend",
+            email: "friend@example.com",
+            expires_at: "2027-01-04T12:00:00Z",
+          },
+        }),
+      })
+    );
+
+    const preview = await fetchInvite("tok-123");
+    expect(preview.name).toBe("Friend");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          token: "session-xyz",
+          user: { id: 8, name: "Friend", email: "friend@example.com", admin: false },
+        }),
+      })
+    );
+
+    const accepted = await acceptInvite("tok-123", "strongpass1", "strongpass1");
+    expect(accepted.user.id).toBe(8);
+    expect(getAuthToken()).toBe("session-xyz");
   });
 });

@@ -5,6 +5,7 @@ import type {
   AppraisalFactResponse,
   AppraisalProofResult,
   AppraisalStatus,
+  InvitePreview,
   SimilarWorriesResult,
   SubWorrySuggestion,
   User,
@@ -267,14 +268,58 @@ export async function fetchAdminUsers(): Promise<AdminUser[]> {
 export async function createAdminUser(payload: {
   name: string;
   email: string;
-  password: string;
+  password?: string;
   admin?: boolean;
-}): Promise<AdminUser> {
-  const data = await requestJson<{ user: AdminUser }>("/admin/users", {
-    method: "POST",
-    body: JSON.stringify({ user: payload }),
-  });
-  return data.user;
+}): Promise<{ user: AdminUser; invite_token: string | null }> {
+  return requestJson<{ user: AdminUser; invite_token: string | null }>(
+    "/admin/users",
+    {
+      method: "POST",
+      body: JSON.stringify({ user: payload }),
+    }
+  );
+}
+
+export async function reissueAdminUserInvite(
+  id: number
+): Promise<{ user: AdminUser; invite_token: string }> {
+  return requestJson<{ user: AdminUser; invite_token: string }>(
+    `/admin/users/${id}/reinvite`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+export async function fetchInvite(token: string): Promise<InvitePreview> {
+  const data = await requestJson<{ invite: InvitePreview }>(
+    `/invites/${encodeURIComponent(token)}`,
+    undefined,
+    { skipAuthHandling: true }
+  );
+  return data.invite;
+}
+
+export async function acceptInvite(
+  token: string,
+  password: string,
+  passwordConfirmation: string
+): Promise<{ token: string; user: User }> {
+  const data = await requestJson<{ token: string; user: User }>(
+    `/invites/${encodeURIComponent(token)}/accept`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        invite: {
+          password,
+          password_confirmation: passwordConfirmation,
+        },
+      }),
+    },
+    { skipAuthHandling: true }
+  );
+  setAuthToken(data.token);
+  return data;
 }
 
 export async function deleteAdminUser(id: number): Promise<void> {

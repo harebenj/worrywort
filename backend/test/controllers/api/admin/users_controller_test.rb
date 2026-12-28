@@ -85,4 +85,35 @@ class Api::Admin::UsersControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert response.parsed_body["errors"].present?
   end
+
+  test "creates invite-only user without password and can reissue invite link" do
+    post "/api/admin/users",
+      params: {
+        user: {
+          name: "Invited Friend",
+          email: "invited@example.com",
+          admin: false
+        }
+      },
+      headers: { "Authorization" => "Bearer #{@admin_token}" },
+      as: :json
+    assert_response :created
+    created = response.parsed_body["user"]
+    invite_token = response.parsed_body["invite_token"]
+    assert_equal true, created["invite_pending"]
+    assert invite_token.present?
+
+    user = User.find(created["id"])
+    assert_equal user.id, User.find_by_invite_token(invite_token).id
+
+    post "/api/admin/users/#{created['id']}/reinvite",
+      headers: { "Authorization" => "Bearer #{@admin_token}" },
+      as: :json
+    assert_response :success
+    new_token = response.parsed_body["invite_token"]
+    assert new_token.present?
+    assert_not_equal invite_token, new_token
+    assert_nil User.find_by_invite_token(invite_token)
+    assert_equal user.id, User.find_by_invite_token(new_token).id
+  end
 end

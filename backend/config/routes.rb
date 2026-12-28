@@ -24,8 +24,14 @@ Rails.application.routes.draw do
       end
     end
     namespace :admin do
-      resources :users, only: [ :index, :create, :destroy ]
+      resources :users, only: [ :index, :create, :destroy ] do
+        member do
+          post :reinvite
+        end
+      end
     end
+    get "invites/:token", to: "invites#show"
+    post "invites/:token/accept", to: "invites#accept"
   end
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

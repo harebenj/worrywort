@@ -17,6 +17,8 @@ class AdminUserSerializer
       name: @user.name,
       email: @user.email,
       admin: @user.admin,
+      invite_pending: @user.invite_pending?,
+      invite_expires_at: @user.invite_expires_at,
       created_at: @user.created_at
     }
   end

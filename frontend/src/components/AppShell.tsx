@@ -51,6 +51,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     refresh,
   } = useWorryApp();
 
+  const isInviteRoute =
+    pathname === "/invite" || pathname.startsWith("/invite/");
+  if (isInviteRoute) {
+    return <>{children}</>;
+  }
+
   if (authChecking) {
     return (
       <Box

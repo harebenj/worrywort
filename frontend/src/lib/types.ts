@@ -6,7 +6,15 @@ export interface User {
 }
 
 export interface AdminUser extends User {
+  invite_pending?: boolean;
+  invite_expires_at?: string | null;
   created_at: string;
+}
+
+export interface InvitePreview {
+  name: string;
+  email: string;
+  expires_at: string;
 }
 
 export type SuggestionTiming = "this_period" | "next_period";

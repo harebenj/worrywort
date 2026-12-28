@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_27_131700) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_114700) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -68,7 +68,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_131700) do
     t.boolean "admin", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "invite_token_digest"
+    t.datetime "invite_expires_at"
+    t.datetime "invite_accepted_at"
     t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["invite_token_digest"], name: "index_users_on_invite_token_digest", unique: true
   end
 
   create_table "worries", force: :cascade do |t|

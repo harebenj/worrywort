@@ -23,17 +23,40 @@ import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import AdminPanelSettingsRoundedIcon from "@mui/icons-material/AdminPanelSettingsRounded";
+import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
+import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
+import EmailRoundedIcon from "@mui/icons-material/EmailRounded";
+import LinkRoundedIcon from "@mui/icons-material/LinkRounded";
 import PersonAddRoundedIcon from "@mui/icons-material/PersonAddRounded";
-import PasswordField from "@/components/PasswordField";
+import ShareRoundedIcon from "@mui/icons-material/ShareRounded";
 import { useWorryApp } from "@/components/WorryProvider";
 import {
   createAdminUser,
   deleteAdminUser,
   fetchAdminUsers,
+  getErrorMessage,
+  reissueAdminUserInvite,
 } from "@/lib/api";
 import type { AdminUser } from "@/lib/types";
-import { READONLY_BADGE_SX, ROSE_BADGE_SX } from "@/theme/chipStyles";
+import {
+  PLUM_BADGE_SX,
+  READONLY_BADGE_SX,
+  ROSE_BADGE_SX,
+} from "@/theme/chipStyles";
+
+interface ActiveInvite {
+  user: AdminUser;
+  url: string;
+}
+
+const emptySubscribe = () => () => {};
+
+function buildInviteUrl(token: string): string {
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "";
+  return `${origin}/invite?token=${encodeURIComponent(token)}`;
+}
 
 export default function AdminUsersCard({
   onNotify,
@@ -41,6 +64,13 @@ export default function AdminUsersCard({
   onNotify: (message: string) => void;
 }) {
   const { user: currentUser } = useWorryApp();
+  const canShare = React.useSyncExternalStore(
+    emptySubscribe,
+    () =>
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function",
+    () => false
+  );
 
   const [users, setUsers] = React.useState<AdminUser[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -49,10 +79,15 @@ export default function AdminUsersCard({
   const [formOpen, setFormOpen] = React.useState(false);
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
-  const [password, setPassword] = React.useState("");
   const [makeAdmin, setMakeAdmin] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
+
+  const [activeInvite, setActiveInvite] = React.useState<ActiveInvite | null>(
+    null
+  );
+  const [copiedUrl, setCopiedUrl] = React.useState(false);
+  const [reinvitingId, setReinvitingId] = React.useState<number | null>(null);
 
   const [confirmDelete, setConfirmDelete] = React.useState<AdminUser | null>(
     null
@@ -70,9 +105,7 @@ export default function AdminUsersCard({
       })
       .catch((err) => {
         if (!active) return;
-        setLoadError(
-          err instanceof Error ? err.message : "Could not load users."
-        );
+        setLoadError(getErrorMessage(err, "Could not load users."));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -91,36 +124,82 @@ export default function AdminUsersCard({
     event.preventDefault();
     setFormError(null);
 
-    if (!name.trim() || !email.trim() || !password) {
-      setFormError("Please enter a name, email, and initial password.");
-      return;
-    }
-    if (password.length < 8) {
-      setFormError("Initial password must be at least 8 characters.");
+    if (!name.trim() || !email.trim()) {
+      setFormError("Please enter a name and email.");
       return;
     }
 
     setSubmitting(true);
     try {
-      const created = await createAdminUser({
+      const { user: created, invite_token } = await createAdminUser({
         name: name.trim(),
         email: email.trim(),
-        password,
         admin: makeAdmin,
       });
       setUsers((prev) => [...prev, created]);
       setName("");
       setEmail("");
-      setPassword("");
       setMakeAdmin(false);
       setFormOpen(false);
-      onNotify(`Added account for ${created.name}`);
+      if (invite_token) {
+        setActiveInvite({
+          user: created,
+          url: buildInviteUrl(invite_token),
+        });
+        setCopiedUrl(false);
+      }
+      onNotify(`Created invite for ${created.name}`);
     } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : "Could not create user."
-      );
+      setFormError(getErrorMessage(err, "Could not create user."));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleReissueInvite = async (entry: AdminUser) => {
+    setReinvitingId(entry.id);
+    setLoadError(null);
+    try {
+      const { user: updated, invite_token } = await reissueAdminUserInvite(
+        entry.id
+      );
+      setUsers((prev) =>
+        prev.map((u) => (u.id === updated.id ? updated : u))
+      );
+      setActiveInvite({
+        user: updated,
+        url: buildInviteUrl(invite_token),
+      });
+      setCopiedUrl(false);
+      onNotify(`Generated fresh invite link for ${updated.name}`);
+    } catch (err) {
+      setLoadError(getErrorMessage(err, "Could not generate invite link."));
+    } finally {
+      setReinvitingId(null);
+    }
+  };
+
+  const handleCopyInvite = async () => {
+    if (!activeInvite) return;
+    try {
+      await navigator.clipboard.writeText(activeInvite.url);
+      setCopiedUrl(true);
+      onNotify("Invite link copied");
+    } catch {
+      onNotify("Select and copy the link above");
+    }
+  };
+
+  const handleShareInvite = async () => {
+    if (!activeInvite || !canShare) return;
+    try {
+      await navigator.share({
+        title: "Join Worrywort",
+        text: `Hi ${activeInvite.user.name}, set up your Worrywort account here (valid for 7 days):`,
+        url: activeInvite.url,
+      });
+    } catch {
+      // Ignore cancelled share sheets
     }
   };
 
@@ -130,17 +209,28 @@ export default function AdminUsersCard({
     try {
       await deleteAdminUser(confirmDelete.id);
       setUsers((prev) => prev.filter((u) => u.id !== confirmDelete.id));
+      if (activeInvite?.user.id === confirmDelete.id) {
+        setActiveInvite(null);
+      }
       onNotify(`Removed ${confirmDelete.name}`);
       setConfirmDelete(null);
     } catch (err) {
-      setLoadError(
-        err instanceof Error ? err.message : "Could not remove user."
-      );
+      setLoadError(getErrorMessage(err, "Could not remove user."));
       setConfirmDelete(null);
     } finally {
       setDeleting(false);
     }
   };
+
+  const mailtoHref = activeInvite
+    ? `mailto:${encodeURIComponent(
+        activeInvite.user.email
+      )}?subject=${encodeURIComponent(
+        "Your Worrywort invite"
+      )}&body=${encodeURIComponent(
+        `Hi ${activeInvite.user.name},\n\nUse this one-time link to set your password and sign in to Worrywort (valid for 7 days):\n${activeInvite.url}\n`
+      )}`
+    : "";
 
   return (
     <>
@@ -176,7 +266,7 @@ export default function AdminUsersCard({
                   setFormOpen((prev) => !prev);
                 }}
               >
-                {formOpen ? "Cancel" : "Add User"}
+                {formOpen ? "Cancel" : "Invite User"}
               </Button>
             </Stack>
 
@@ -193,9 +283,15 @@ export default function AdminUsersCard({
                 }}
               >
                 <Stack spacing={2}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    New Account
-                  </Typography>
+                  <Box>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                      New Invite
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Creates their account and gives you a one-time link so
+                      they can set their own password.
+                    </Typography>
+                  </Box>
 
                   {formError && (
                     <Alert severity="error" sx={{ borderRadius: "12px" }}>
@@ -232,17 +328,6 @@ export default function AdminUsersCard({
                     }}
                     fullWidth
                   />
-                  <PasswordField
-                    key={formOpen ? "open" : "closed"}
-                    label="Initial password"
-                    name="admin_create_secret"
-                    autoComplete="new-password"
-                    size="small"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    helperText="Minimum 8 characters (they can change it in Settings)"
-                    fullWidth
-                  />
 
                   <FormControlLabel
                     control={
@@ -265,15 +350,117 @@ export default function AdminUsersCard({
                       startIcon={
                         submitting ? (
                           <CircularProgress size={16} color="inherit" />
-                        ) : undefined
+                        ) : (
+                          <LinkRoundedIcon />
+                        )
                       }
                     >
-                      {submitting ? "Creating..." : "Create Account"}
+                      {submitting
+                        ? "Creating..."
+                        : "Create & Generate Invite Link"}
                     </Button>
                   </Box>
                 </Stack>
               </Box>
             </Collapse>
+
+            {activeInvite && (
+              <Box
+                sx={{
+                  p: 2,
+                  borderRadius: "12px",
+                  bgcolor: "#F4F8F5",
+                  border: "1px solid #C7DFCD",
+                }}
+              >
+                <Stack spacing={1.25}>
+                  <Box>
+                    <Typography
+                      variant="subtitle2"
+                      sx={{ fontWeight: 700, color: "#1E4D2B" }}
+                    >
+                      Invite link ready for {activeInvite.user.name}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      One-time link · expires in 7 days. Send it over text,
+                      email, or your preferred app.
+                    </Typography>
+                  </Box>
+
+                  <Box
+                    sx={{
+                      p: 1.25,
+                      borderRadius: "10px",
+                      bgcolor: "#FFFFFF",
+                      border: "1px solid #D3E6D8",
+                      wordBreak: "break-all",
+                      fontFamily: "monospace",
+                      fontSize: "0.78rem",
+                      userSelect: "all",
+                    }}
+                  >
+                    {activeInvite.url}
+                  </Box>
+
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    useFlexGap
+                    sx={{ flexWrap: "wrap", alignItems: "center" }}
+                  >
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="primary"
+                      startIcon={
+                        copiedUrl ? (
+                          <CheckRoundedIcon fontSize="small" />
+                        ) : (
+                          <ContentCopyRoundedIcon fontSize="small" />
+                        )
+                      }
+                      onClick={() => void handleCopyInvite()}
+                      sx={{ bgcolor: "#FFFFFF" }}
+                    >
+                      {copiedUrl ? "Copied" : "Copy link"}
+                    </Button>
+
+                    {canShare && (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="primary"
+                        startIcon={<ShareRoundedIcon fontSize="small" />}
+                        onClick={() => void handleShareInvite()}
+                        sx={{ bgcolor: "#FFFFFF" }}
+                      >
+                        Share
+                      </Button>
+                    )}
+
+                    <Button
+                      component="a"
+                      href={mailtoHref}
+                      size="small"
+                      variant="outlined"
+                      color="primary"
+                      startIcon={<EmailRoundedIcon fontSize="small" />}
+                      sx={{ bgcolor: "#FFFFFF" }}
+                    >
+                      Email draft
+                    </Button>
+
+                    <Button
+                      size="small"
+                      color="inherit"
+                      onClick={() => setActiveInvite(null)}
+                    >
+                      Dismiss
+                    </Button>
+                  </Stack>
+                </Stack>
+              </Box>
+            )}
 
             {loadError && (
               <Alert severity="error" sx={{ borderRadius: "12px" }}>
@@ -292,6 +479,7 @@ export default function AdminUsersCard({
               <Stack spacing={1}>
                 {users.map((entry) => {
                   const isSelf = entry.id === currentUser.id;
+                  const isReinviting = reinvitingId === entry.id;
                   return (
                     <Box
                       key={entry.id}
@@ -329,6 +517,13 @@ export default function AdminUsersCard({
                           {isSelf && (
                             <Chip label="You" size="small" sx={ROSE_BADGE_SX} />
                           )}
+                          {entry.invite_pending && (
+                            <Chip
+                              label="Invite pending"
+                              size="small"
+                              sx={PLUM_BADGE_SX}
+                            />
+                          )}
                         </Stack>
                         <Typography
                           variant="caption"
@@ -340,23 +535,59 @@ export default function AdminUsersCard({
                       </Box>
 
                       {!isSelf && (
-                        <Tooltip title="Remove user">
-                          <IconButton
-                            size="small"
-                            color="error"
-                            aria-label={`Remove ${entry.name}`}
-                            onClick={() => setConfirmDelete(entry)}
-                            sx={{
-                              border: "1px solid rgba(211, 47, 47, 0.35)",
-                              "&:hover": {
-                                borderColor: "error.main",
-                                bgcolor: "rgba(211, 47, 47, 0.08)",
-                              },
-                            }}
-                          >
-                            <DeleteOutlineRoundedIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
+                        <Stack
+                          direction="row"
+                          spacing={0.75}
+                          sx={{ alignItems: "center", flexShrink: 0 }}
+                        >
+                          {entry.invite_pending && (
+                            <Tooltip title="Generate fresh invite link">
+                              <span>
+                                <IconButton
+                                  size="small"
+                                  color="primary"
+                                  aria-label={`New invite link for ${entry.name}`}
+                                  disabled={isReinviting}
+                                  onClick={() =>
+                                    void handleReissueInvite(entry)
+                                  }
+                                  sx={{
+                                    border:
+                                      "1px solid rgba(122, 28, 51, 0.35)",
+                                    "&:hover": {
+                                      borderColor: "primary.main",
+                                      bgcolor: "rgba(122, 28, 51, 0.08)",
+                                    },
+                                  }}
+                                >
+                                  {isReinviting ? (
+                                    <CircularProgress size={16} />
+                                  ) : (
+                                    <LinkRoundedIcon fontSize="small" />
+                                  )}
+                                </IconButton>
+                              </span>
+                            </Tooltip>
+                          )}
+
+                          <Tooltip title="Remove user">
+                            <IconButton
+                              size="small"
+                              color="error"
+                              aria-label={`Remove ${entry.name}`}
+                              onClick={() => setConfirmDelete(entry)}
+                              sx={{
+                                border: "1px solid rgba(211, 47, 47, 0.35)",
+                                "&:hover": {
+                                  borderColor: "error.main",
+                                  bgcolor: "rgba(211, 47, 47, 0.08)",
+                                },
+                              }}
+                            >
+                              <DeleteOutlineRoundedIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </Stack>
                       )}
                     </Box>
                   );

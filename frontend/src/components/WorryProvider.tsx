@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  acceptInvite,
   createAppraisal,
   createWorry,
   deleteAppraisal,
@@ -113,6 +114,11 @@ interface WorryContextValue {
   promptOpen: boolean;
   dismissPromptForToday: () => void;
   login: (email: string, password: string) => Promise<void>;
+  completeInvite: (
+    token: string,
+    password: string,
+    passwordConfirmation: string
+  ) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   addWorry: (input: string | CreateWorryInput) => Promise<Worry>;
@@ -274,10 +280,9 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
       });
   }, [user]);
 
-  const login = React.useCallback(
-    async (email: string, password: string) => {
-      const result = await loginSession(email, password);
-      setUser(result.user);
+  const hydrateAuthenticatedUser = React.useCallback(
+    async (authenticatedUser: User) => {
+      setUser(authenticatedUser);
       setLoading(true);
       try {
         const { loadedWorries, loadedSettings, loadedAppraisals } =
@@ -298,6 +303,26 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [loadData]
+  );
+
+  const login = React.useCallback(
+    async (email: string, password: string) => {
+      const result = await loginSession(email, password);
+      await hydrateAuthenticatedUser(result.user);
+    },
+    [hydrateAuthenticatedUser]
+  );
+
+  const completeInvite = React.useCallback(
+    async (
+      token: string,
+      password: string,
+      passwordConfirmation: string
+    ) => {
+      const result = await acceptInvite(token, password, passwordConfirmation);
+      await hydrateAuthenticatedUser(result.user);
+    },
+    [hydrateAuthenticatedUser]
   );
 
   const logout = React.useCallback(async () => {
@@ -528,6 +553,7 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
       promptOpen,
       dismissPromptForToday,
       login,
+      completeInvite,
       logout,
       refresh,
       addWorry,
@@ -564,6 +590,7 @@ export function WorryProvider({ children }: { children: React.ReactNode }) {
       promptOpen,
       dismissPromptForToday,
       login,
+      completeInvite,
       logout,
       refresh,
       addWorry,

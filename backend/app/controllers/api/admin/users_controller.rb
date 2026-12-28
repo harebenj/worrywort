@@ -2,7 +2,7 @@ module Api
   module Admin
     class UsersController < ApplicationController
       before_action :require_admin!
-      before_action :set_target_user, only: [ :destroy ]
+      before_action :set_target_user, only: [ :destroy, :reinvite ]
 
       def index
         users = User.order(:created_at, :id)
@@ -10,13 +10,38 @@ module Api
       end
 
       def create
-        user = User.new(user_params)
-        if user.save
-          user.settings_record
-          render json: { user: AdminUserSerializer.call(user) }, status: :created
+        attrs = user_params.to_h
+        invite_mode = attrs["password"].blank?
+        attrs["password"] = SecureRandom.base58(32) if invite_mode
+
+        user = User.new(attrs)
+        raw_invite_token = nil
+
+        ActiveRecord::Base.transaction do
+          if user.save
+            user.settings_record
+            raw_invite_token = user.issue_invite! if invite_mode
+          else
+            raise ActiveRecord::Rollback
+          end
+        end
+
+        if user.persisted?
+          render json: {
+            user: AdminUserSerializer.call(user),
+            invite_token: raw_invite_token
+          }, status: :created
         else
           render json: { errors: user.errors.full_messages }, status: :unprocessable_entity
         end
+      end
+
+      def reinvite
+        raw_invite_token = @target_user.issue_invite!
+        render json: {
+          user: AdminUserSerializer.call(@target_user),
+          invite_token: raw_invite_token
+        }
       end
 
       def destroy
